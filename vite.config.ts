@@ -29,5 +29,16 @@ export default defineConfig({
       workbox: { globPatterns: ['**/*.{html,js,css,woff2,svg,png,json}'], cleanupOutdatedCaches: true },
     }),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('/src/art/')) return 'demo-' + id.split('/').pop()?.split('.')[0]
+          if (id.includes('/node_modules/zod/')) return 'schema'
+          if (/node_modules\/(motion|framer-motion)/.test(id)) return 'motion'
+        },
+      },
+    },
+  },
   server: { host: '127.0.0.1', port: 5173, strictPort: true },
 })

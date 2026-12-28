@@ -1,0 +1,18 @@
+[package]
+name = "posterpins"
+version = "0.1.0"
+description = "PosterPins — локальная кинодоска"
+edition = "2024"
+rust-version = "1.94"
+
+[lib]
+name = "posterpins_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"

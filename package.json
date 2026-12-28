@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "android:sync": "npm run build && cap sync android"
+    "android:sync": "npm run build && node scripts/android.mjs",
+    "test": "playwright test"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.2",
@@ -45,5 +46,10 @@
     "typescript": "^5.9.3",
     "vite": "^7.3.8",
     "vite-plugin-pwa": "^2.0.0"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "15.0.18"
+    }
   }
 }
