@@ -145,3 +145,14 @@ header{height:var(--header);display:flex;align-items:center;padding:0 28px;gap:1
 .stars svg{width:22px;height:22px}
 .back .editor{font:12pt/24px 'PT Serif',serif;padding:2px 3px}
 .back-footer{border-top:1px solid #9382676b;padding-top:5px}
+.pin{position:absolute;width:38px;height:38px;border-radius:50%;transform:translate(-50%,-50%);z-index:2;cursor:crosshair;touch-action:none}
+.pin:before,.pin:after{content:'';position:absolute;border-radius:50%}
+.pin:before{width:7px;height:15px;left:15px;top:10px;background:linear-gradient(90deg,#36312c,#ddd4b9,#4a3e34);box-shadow:3px 4px 4px #0009;transform:rotate(22deg)}
+.pin:after{width:21px;height:21px;left:10px;top:4px;background:radial-gradient(circle at 32% 24%,white 0%,#ffffff66 9%,transparent 24%),radial-gradient(circle at 37% 30%,transparent 25%,#0002 46%,#0009 76%,#0005 88%),currentColor;box-shadow:inset 0 1px 2px #fff8,0 1px 2px #0009,2px 6px 6px #0007}
+.pin.chosen:after,.pin:hover:after{outline:2px solid white;outline-offset:2px}
+.pin-menu{position:fixed;z-index:50;padding:10px;display:grid;gap:4px}
+.strings{position:absolute;inset:0;pointer-events:none;overflow:visible;z-index:100000}
+.strings .hit{cursor:pointer;pointer-events:stroke}
+.strings .snip{opacity:0;transition:opacity .15s}
+.wire:hover .snip,.wire.shown .snip{opacity:1;pointer-events:all;cursor:pointer}
+.strings.mode-pin .hit,.strings.mode-hand .hit{pointer-events:none}
