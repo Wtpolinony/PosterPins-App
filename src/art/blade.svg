@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" width="400" height="600">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#6c170f"/><stop offset=".44" stop-color="#ff7622"/><stop offset=".61" stop-color="#ffc16b"/><stop offset="1" stop-color="#883215"/></linearGradient>
+ <filter id="dust"><feTurbulence baseFrequency=".7" numOctaves="3"/></filter>
+</defs>
+<path fill="url(#sky)" d="M0 0h400v600H0z"/>
+<circle cx="200" cy="266" r="118" fill="#ffdb7c"/>
+<path fill="#d04a0d" d="M0 169l50-5 20 73h19v41h27v56h20v-25l21 8v29h96v-47l39-13 12 14v-77l96-19v396H0z"/>
+<path fill="#711905" d="M0 74l36 8 11 158h22l15 68 51 24 7 28 130-5 1-28 48-15 33-187 46-22v497H0z"/>
+<path fill="#210f14" d="M0 283l151 91 249-46v272H0z"/>
+<path fill="#ffae49" d="M152 374l100-18 134 159z"/>
+<path fill="#190c11" d="M188 320l-9-5 11-2a11 11 0 1 1 20-1l11-2-7 11 9 2 10 51-19-4 6 36h-12l-9-36-7 36h-12l5-38-16 7 10-50z"/>
+<g fill="#ffe2a6" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold">
+<text x="200" y="58" font-size="12" letter-spacing="3">A DENIS VILLENEUVE FILM</text>
+<text x="200" y="487" font-size="42" font-style="italic" letter-spacing="-2">BLADE RUNNER</text>
+<text x="206" y="526" font-size="33" letter-spacing="16">2049</text>
+</g>
+<path filter="url(#dust)" opacity=".26" d="M0 0h400v600H0z"/>
+</svg>

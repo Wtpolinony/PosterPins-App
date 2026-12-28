@@ -4,3 +4,14 @@
 @import '@fontsource-variable/oswald';
 @import '@fontsource/pt-mono';
 @import '@fontsource/pt-serif';
+@font-face {font-family:Caveat;src:url('@fontsource-variable/caveat/files/caveat-cyrillic-wght-normal.woff2');unicode-range:U+0400-052F,U+2116;font-weight:400 700}
+@font-face {font-family:Caveat;src:url('@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2');font-weight:400 700}
+@font-face {font-family:Oswald;src:url('@fontsource-variable/oswald/files/oswald-cyrillic-wght-normal.woff2');unicode-range:U+0400-052F,U+2116;font-weight:200 700}
+@font-face {font-family:Oswald;src:url('@fontsource-variable/oswald/files/oswald-latin-wght-normal.woff2');font-weight:200 700}
+.editor{cursor:text;user-select:text;touch-action:pan-y;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;outline:none;flex:1;min-height:0}
+.editor:empty:before{content:attr(data-empty);opacity:.5;pointer-events:none}
+.editor b,.editor strong{font-weight:bold}
+.format{display:flex;align-items:center;width:290px;height:46px;position:fixed;z-index:10001;padding:5px;gap:2px}
+.format button{height:34px;width:32px;display:grid;place-items:center;border-radius:6px}
+.format select{width:109px;height:32px;background:#383838;border-radius:5px;font:12px 'Inter Variable';padding:0 3px}
+.format select:last-child{width:64px}
