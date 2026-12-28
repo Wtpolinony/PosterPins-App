@@ -176,7 +176,7 @@ export function demo(compact: boolean): Library {
       z: i + 1,
       views: 1,
       rating: [10, 9, 9, 8][i],
-      pins: i < 2 ? [{ id: uid(), color: 'red' as const, x: i ? 38 : 68, y: i ? 7 : 4 }] : [],
+      pins: i < 2 ? [{ id: uid(), color: 'red' as const, x: i ? 39 : 75, y: i ? 6 : 3.2 }] : [],
     }
   })
   b.wires = [{ id: uid(), from: b.posters[0].pins[0].id, to: b.posters[1].pins[0].id, color: 'red' }]

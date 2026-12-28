@@ -233,12 +233,12 @@ export function PosterCard({
           animate={{ rotateY: back ? 180 : 0 }}
           transition={{ type: 'spring', stiffness: 160, damping: 22 }}
         >
-          <div className="face front" inert={back}>
+          <div className="face front" inert={back} aria-hidden={back}>
             <img src={src} alt={p.title} draggable={false} />
             <button className="flip-key" aria-label={'Перевернуть · ' + p.title} onClick={flip} />
             {children}
           </div>
-          <div className={'face back ' + b.paper} inert={!back}>
+          <div className={'face back ' + b.paper} inert={!back} aria-hidden={!back}>
             <div className="flex items-center gap-1">
               <button title="Вернуть постер" onClick={flip}>
                 <ArrowLeft size={17} />
