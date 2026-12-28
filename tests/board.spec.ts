@@ -1,0 +1,281 @@
+import { test, expect, type Page, type Locator } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
+async function center(l: Locator) {
+  const r = await l.boundingBox()
+  return { x: r!.x + r!.width / 2, y: r!.y + r!.height / 2 }
+}
+async function drag(page: Page, l: Locator, x: number, y: number) {
+  const pos = await center(l)
+  await page.mouse.move(pos.x, pos.y)
+  await page.mouse.down()
+  await page.mouse.move(pos.x + x, pos.y + y, { steps: 10 })
+  await page.mouse.up()
+  await page.waitForTimeout(500)
+}
+test.beforeEach(async ({ page }) => {
+  page.on('pageerror', (e) => {
+    throw e
+  })
+  await page.route('https://fonts.googleapis.com/**', (r) => r.abort())
+  await page.goto('/')
+  await expect(page.locator('.poster')).toHaveCount(4)
+})
+test('доски и зеркала, переименование и удаление', async ({ page: p }) => {
+  await p.locator('.board-name').click()
+  await button(p, 'Создать зеркало').click()
+  await expect(p.locator('.number.mirror')).toHaveText('1.1')
+  await p.locator('.number.mirror').click()
+  await button(p, 'Переименовать').click()
+  await p.getByPlaceholder(/Хорроры/).fill('Ретро')
+  await button(p, 'Сохранить').click()
+  await p.locator('.poster').first().click()
+  await p.waitForTimeout(650)
+  await p.locator('.back:not([inert]) .film-title').fill('Дубликат')
+  await button(p, '1').click()
+  await expect(p.locator('.film-title').first()).toHaveValue('Интерстеллар')
+  await button(p, '1.1').click()
+  await expect(p.locator('.film-title').first()).toHaveValue('Дубликат')
+  await p.locator('.board-name').click()
+  await button(p, 'Сделать основной доской').click()
+  await expect(button(p, '2')).toBeVisible()
+  await p.locator('.board-name').click()
+  await button(p, 'Удалить доску').click()
+  await p.getByRole('dialog').getByText('Удалить', { exact: true }).click()
+  await button(p, 'Создать доску').click()
+  await p.getByPlaceholder(/Хорроры/).fill('Пустая')
+  await button(p, 'Создать').click()
+  await expect(p.locator('.poster')).toHaveCount(0)
+  await expect(p.locator('.app')).toHaveAttribute('data-saved', 'true')
+  await p.reload()
+  await expect(p.locator('.board-name')).toHaveText('Пустая')
+})
+test('перемещение, все сетки, булавки и нити', async ({ page: p }) => {
+  const card = p.locator('.poster').first(),
+    pos = await center(card)
+  await drag(p, card, 30, 44)
+  const path = p.locator('.wire path').first()
+  await expect(p.locator('.front').first()).not.toHaveAttribute('inert', '')
+  expect((await center(card)).x - pos.x).toBeCloseTo(30, 0)
+  const moved = await path.getAttribute('d')
+  for (const name of ['Ровная сетка', 'Сдвиг по горизонтали', 'Сдвиг по вертикали', 'Хаос']) {
+    await p.locator('.layout-btn').click()
+    await p.locator('.layout .popup').getByText(name).click()
+    await p.waitForTimeout(750)
+  }
+  expect((await center(card)).y - pos.y).toBeCloseTo(44, 0)
+  expect(await path.getAttribute('d')).toBe(moved)
+  await button(p, 'Прикрепить булавку').click()
+  await button(p, 'Синий').click()
+  await p.locator('.poster').nth(2).click()
+  await p.locator('.poster').nth(3).click()
+  await expect(p.locator('[data-pin]')).toHaveCount(4)
+  await button(p, 'Протянуть нить').click()
+  await button(p, 'Зелёный').click()
+  const pt = await center(p.locator('[data-pin]').nth(2)),
+    dest = await center(p.locator('[data-pin]').nth(3))
+  await drag(p, p.locator('[data-pin]').nth(2), dest.x - pt.x, dest.y - pt.y)
+  await expect(p.locator('.wire')).toHaveCount(2)
+  await p.locator('.wire .snip').last().hover({ force: true })
+  await p.locator('.wire .snip').last().click()
+  await expect(p.locator('.wire')).toHaveCount(1)
+  await expect(p.locator('.app')).toHaveAttribute('data-saved', 'true')
+  await p.reload()
+  await expect(p.locator('[data-pin]')).toHaveCount(4)
+})
+test('трекер, оборот и вишлист', async ({ page: p }) => {
+  const card = p.locator('.poster').first()
+  await card.click()
+  await p.waitForTimeout(700)
+  await expect(p.locator('.wire')).toHaveCount(0)
+  const back = p.locator('.back:not([inert])')
+  await back.locator('.film-title').fill('Интерстеллар 2')
+  await back.getByLabel('Дата первого просмотра').fill('2026-03-10')
+  await back.getByLabel('Увеличить').click()
+  await back.locator('.editor').fill('Что за фильм!')
+  await back.getByText('В вишлист').click()
+  await expect(p.locator('.poster')).toHaveCount(3)
+  await button(p, 'Вишлист · 3').click()
+  await button(p, 'Повесить на стену').click()
+  await expect(p.locator('.poster')).toHaveCount(4)
+  await expect(p.locator('.app')).toHaveAttribute('data-saved', 'true')
+  await p.reload()
+  await expect(p.locator('.film-title').last()).toHaveValue('Интерстеллар 2')
+  await expect(p.locator('.poster .editor').last()).toHaveText('Что за фильм!')
+})
+test('стикер и форматирование фрагмента', async ({ page: p }) => {
+  await button(p, 'Добавить стикер').click()
+  await button(p, 'Мятный').click()
+  const area = p.locator('.sticky .editor').last()
+  await p.waitForTimeout(650)
+  await area.fill('Мой фильм')
+  await area.press('End')
+  await p.keyboard.down('Shift')
+  for (let i = 0; i < 5; i++) await p.keyboard.press('ArrowLeft')
+  await p.keyboard.up('Shift')
+  await button(p, 'Жирный').click()
+  await p.getByLabel('Размер в пунктах').selectOption('24')
+  await p.getByLabel('Шрифт').selectOption('PT Mono')
+  await p.locator('.brand').click()
+  await expect(p.locator('.app')).toHaveAttribute('data-saved', 'true')
+  await p.reload()
+  await expect(area).toHaveText('Мой фильм')
+  const html = await area.innerHTML()
+  expect(html).toContain('24pt')
+  expect(html).toContain('PT Mono')
+  expect(html).toContain('<b>')
+  expect(html).toMatch(/^Мой /)
+})
+test('локальное изображение, уменьшение и JSON', async ({ page: p }) => {
+  await button(p, 'Добавить фильм').click()
+  await p.getByLabel('Загрузить постер').setInputFiles('public/icon-512.png')
+  await p.getByPlaceholder(/Например/).fill('Аватар')
+  await button(p, 'Добавить').click()
+  await expect(p.locator('.poster')).toHaveCount(5)
+  await button(p, 'Настройки').click()
+  await button(p, 'Обои 80-х').click()
+  await button(p, 'Данные').click()
+  const event = p.waitForEvent('download')
+  await button(p, 'Экспорт всего в .json').click()
+  const path = await (await event).path()
+  const json = JSON.parse(await readFile(path, 'utf8'))
+  expect(json.images[json.boards[0].posters.at(-1).image]).toMatch(/^data:image\/webp/)
+  json.boards[0].name = 'Импорт'
+  json.boards[0].notes[0].html = '<img src=x onerror=alert()>Текст'
+  await p.locator('input[type=file]').setInputFiles({
+    name: 'backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(json)),
+  })
+  await button(p, 'Восстановить').click()
+  await expect(p.locator('.app')).toHaveAttribute('data-saved', 'true')
+  await p.reload()
+  await expect(p.locator('.board-name')).toHaveText('Импорт')
+  await expect(p.locator('.sheet .editor')).toHaveText('Текст')
+  await expect(p.locator('.sheet img')).toHaveCount(0)
+})
+test('сенсорный экран', async ({ browser }, info) => {
+  const p = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  await p.route('https://fonts.googleapis.com/**', (r) => r.abort())
+  await p.goto('/')
+  const card = p.locator('.poster').first()
+  await p.evaluate(() => document.fonts.ready)
+  await p.screenshot({ path: info.outputPath('mobile.png') })
+  const finger = await p.context().newCDPSession(p)
+  const start = await center(card)
+  await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] })
+  for (let i = 1; i <= 8; i++)
+    await finger.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: start.x + 2 * i, y: start.y + 3 * i }],
+    })
+  await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await p.waitForTimeout(300)
+  expect((await center(card)).x - start.x).toBeCloseTo(16, 0)
+  await card.tap()
+  await p.waitForTimeout(600)
+  await p.locator('.back:not([inert]) .film-title').fill('Тест')
+  await p.locator('.back:not([inert])').getByTitle('Вернуть постер').tap()
+  await p.waitForTimeout(600)
+  await button(p, 'Прикрепить булавку').tap()
+  await button(p, 'Жёлтый').tap()
+  await card.tap()
+  await expect(p.locator('[data-pin]')).toHaveCount(3)
+  await button(p, 'Протянуть нить').tap()
+  await button(p, 'Белый').tap()
+  await p.locator('[data-pin]').first().tap()
+  await p.locator('[data-pin]').nth(1).tap()
+  await expect(p.locator('.wire')).toHaveCount(2)
+  await p.close()
+})
+test('PWA открывает коллекцию без сети', async ({ page: p, context }) => {
+  await p.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  await expect(p.locator('.app')).toHaveAttribute('data-saved', 'true')
+  await context.setOffline(true)
+  await p.reload({ waitUntil: 'domcontentloaded' })
+  await expect(p.locator('.poster')).toHaveCount(4)
+  await expect(p.locator('.sheet .editor')).toContainText('выходных!')
+  expect(
+    await p
+      .locator('.poster img')
+      .first()
+      .evaluate(async (el: HTMLImageElement) => {
+        await el.decode()
+        return el.naturalWidth
+      }),
+  ).toBe(512)
+})
+test('импорт по ссылке, сжатие до 600 px и удаление', async ({ page: p }) => {
+  await p.route('https://images.example.org/test.svg', (route) =>
+    route.fulfill({
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1500"><rect width="100%" height="100%" fill="blue"/></svg>',
+    }),
+  )
+  await button(p, 'Добавить фильм').click()
+  await button(p, 'По ссылке').click()
+  await p.getByPlaceholder('https://…').fill('https://images.example.org/test.svg')
+  await p.getByPlaceholder(/Например/).fill('Из сети')
+  await button(p, 'Добавить').click()
+  const img = p.locator('.poster img').last()
+  await expect(img).toHaveAttribute('alt', 'Из сети')
+  expect(
+    await img.evaluate(async (el: HTMLImageElement) => {
+      await el.decode()
+      return [el.naturalWidth, el.naturalHeight]
+    }),
+  ).toEqual([600, 900])
+  await img.locator('..').click()
+  await p.locator('.back:not([inert])').getByTitle('Удалить').click()
+  await p.getByRole('dialog').getByText('Удалить', { exact: true }).click()
+  await expect(p.locator('.poster')).toHaveCount(4)
+})
+test('снимки рабочей стены', async ({ page }, info) => {
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({ path: info.outputPath('desktop.png') })
+})
+test('параметры оборота и повреждённая копия', async ({ page: p }) => {
+  await button(p, 'Настройки').click()
+  await button(p, 'Оборот').click()
+  await p.getByLabel('Бумага').selectOption('night')
+  await p.getByLabel('Формат оценки').selectOption('stamp')
+  await p.getByLabel('Дата пересмотра', { exact: true }).check()
+  await button(p, 'Данные').click()
+  await p
+    .locator('input[type=file]')
+    .setInputFiles({
+      name: 'invalid.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from('{"version":1,"boards":[]}'),
+    })
+  await expect(p.getByRole('alert')).toContainText('повреждён')
+  await button(p, 'Закрыть').click()
+  await p.locator('.poster').first().click()
+  const back = p.locator('.back.night:not([inert])')
+  await expect(back.locator('input[type=date]')).toHaveCount(2)
+  await back.getByLabel('Снизить оценку').click()
+  await expect(back.locator('.stamp strong')).toHaveText('9 / 10')
+  await button(p, 'Отменить').click()
+  await expect(back.locator('.stamp strong')).toHaveText('10 / 10')
+  await button(p, 'Повторить').click()
+  await expect(back.locator('.stamp strong')).toHaveText('9 / 10')
+})
+test('цвет и снятие булавки, перенос стикера', async ({ page: p }) => {
+  await p.locator('[data-pin]').first().click()
+  await button(p, 'Белый').click()
+  await expect(p.locator('[data-pin]').first()).toHaveCSS('color', 'rgb(250, 247, 237)')
+  await p.locator('[data-pin]').first().click()
+  await button(p, 'Снять булавку').click()
+  await expect(p.locator('.wire')).toHaveCount(0)
+  const sticky = p.locator('.sticky')
+  const before = await center(sticky)
+  await drag(p, p.locator('.note-top'), 38, -32)
+  expect((await center(sticky)).x - before.x).toBeCloseTo(38, 0)
+})
