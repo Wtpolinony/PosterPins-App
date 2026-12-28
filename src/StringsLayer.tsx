@@ -224,7 +224,8 @@ function StringsLayer({
     const sag = Math.min(110, len * 0.24)
     const cx = a.x + dx / 2,
       cy = a.y + dy / 2 + sag
-    const path = `M ${a.x} ${a.y} Q ${cx} ${cy} ${d.x} ${d.y}`
+    const margin = Math.min(0.22, 7 / Math.max(1, len))
+    const path = `M ${a.x + dx * margin} ${a.y + dy * margin} Q ${cx} ${cy} ${d.x - dx * margin} ${d.y - dy * margin}`
     return (
       <g key={id} className={preview ? 'preview' : shown === id ? 'wire shown' : 'wire'}>
         <path
@@ -241,7 +242,8 @@ function StringsLayer({
           <>
             <path
               className="hit"
-            pathLength={100} strokeDasharray="0 9 82 9"
+              pathLength={100}
+              strokeDasharray="0 9 82 9"
               d={path}
               stroke="transparent"
               strokeWidth="17"

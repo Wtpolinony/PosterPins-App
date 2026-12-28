@@ -56,13 +56,17 @@ function App() {
         ),
       )
   }, [])
-  useEffect(() => {
-    if (!data) return
+  useLayoutEffect(() => {
+    if (!data || stored === data) return
     const protect = (e: BeforeUnloadEvent) => {
       e.preventDefault()
       e.returnValue = true
     }
     window.addEventListener('beforeunload', protect)
+    return () => window.removeEventListener('beforeunload', protect)
+  }, [data, stored])
+  useLayoutEffect(() => {
+    if (!data) return
     // Сериализуем записи, чтобы более раннее сохранение не затёрло последнее.
     queue.current = queue.current
       .then(() => save(data))
@@ -73,7 +77,6 @@ function App() {
       .catch(() => {
         setError('Изменения не сохранены. Проверьте свободное место и сделайте экспорт в настройках.')
       })
-      .finally(() => window.removeEventListener('beforeunload', protect))
   }, [data, retry])
   function change(next: Library) {
     if (!data) return
@@ -156,7 +159,7 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
       ? size.w / 660
       : Math.min(size.w / 1440, Math.max(0.66, size.h / 790))
     : small
-      ? Math.min(1, size.w / 642)
+      ? Math.min(1, size.w / (b.layout === 'rows' ? 738 : 642))
       : 1
   const scale = base * zoom
   const vw = size.w / scale,
@@ -177,14 +180,16 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
           angle: 0,
         }
   })
-  const width = Math.max(vw, ...poses.map((p) => p.x + W + 30), ...b.notes.map((n) => n.x + N + 25))
-  const height = Math.max(
-    vh,
+  const right = Math.max(0, ...poses.map((p) => p.x + W + 30), ...b.notes.map((n) => n.x + N + 25))
+  const bottom = Math.max(
+    0,
     ...poses.map((p) => p.y + H + (free ? 34 : 135)),
     ...b.notes.map((n) => n.y + N + 34),
   )
-  const dx = Math.max(0, (vw - (small ? 660 : 1440)) / 2) * (free ? 1 : 0)
-  const dy = free ? Math.max(0, (vh - (small ? 1120 : 790)) / 2) : 0
+  const dx = Math.max(0, (vw - Math.max(right, small ? 660 : 1440)) / 2) * (free ? 1 : 0)
+  const dy = free ? Math.max(0, (vh - Math.max(bottom, small ? 1240 : 790)) / 2) : 0
+  const width = Math.max(vw, right),
+    height = Math.max(vh, bottom)
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([e]) =>
       resize({ w: e.contentRect.width, h: e.contentRect.height }),
@@ -220,6 +225,7 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
     )
   }
   function reset() {
+    oldZoom.current = undefined
     flipTo(undefined)
     setZoom(1)
     choose('cursor')
@@ -278,7 +284,7 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
     flipTo(p.id)
     poster(p, { z: nextZ })
     if (scale < 0.92) {
-      oldZoom.current = zoom
+      oldZoom.current ??= zoom
       focus(
         { x: poses[i].x + W / 2, y: poses[i].y + H / 2 },
         Math.min(1.15, size.w / 300, size.h / 450) / base,
@@ -297,7 +303,13 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
   function selectTool(t: Tool) {
     pick((t === 'pin' || t === 'thread') && (t !== tool || !palette))
     choose(t)
-    if (t === 'pin' || t === 'thread') flipTo(undefined)
+    if (t === 'pin' || t === 'thread') {
+      flipTo(undefined)
+      if (oldZoom.current !== undefined) {
+        setZoom(oldZoom.current)
+        oldZoom.current = undefined
+      }
+    }
   }
   function sticker(color: Note['color']) {
     const n = { id: uid(), ...center(N, N), color, html: '', z: nextZ, angle: tilt() }
@@ -316,6 +328,11 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
   return (
     <div className="app" data-saved={saved}>
       <header>
+        {!saved && (
+          <span className="saving" role="status">
+            Сохранение…
+          </span>
+        )}
         <div className="brand">
           <img src="/icon.svg" alt="" />
           Poster<b>Pins</b>
@@ -361,6 +378,7 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
       <main className={'texture ' + b.wall}>
         <div
           className={'viewport tool-' + tool}
+          data-free={free}
           ref={viewport}
           onPointerDownCapture={panStart}
           onPointerMove={(e) => {

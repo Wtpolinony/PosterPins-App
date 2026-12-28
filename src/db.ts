@@ -27,7 +27,7 @@ const covers = Object.fromEntries(
 const key = z
   .string()
   .regex(/^[a-zA-Z0-9-]{1,80}$/)
-  .refine((k) => !Object.hasOwn(Object.prototype, k))
+  .refine((k) => k !== 'meta' && !Object.hasOwn(Object.prototype, k))
 const pin = z.object({
   id: key,
   x: z.number().min(0).max(100),
@@ -98,7 +98,9 @@ export type Note = z.infer<typeof note>
 export type Pin = z.infer<typeof pin>
 export type Edit = (change: Partial<Board>) => void
 export type Change = (data: Library) => void
-export const uid = () => crypto.randomUUID()
+export const uid = () =>
+  crypto.randomUUID?.() ??
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
 export const topZ = (b: Board) =>
   Math.max(0, ...b.posters.map((p) => p.z), ...b.notes.map((n) => n.z)) + 1
 export const tilt = () => Math.round(Math.random() * 120 - 60) / 10
@@ -150,10 +152,10 @@ export function demo(compact: boolean): Library {
   const b = newBoard('Любимые фильмы')
   const poses = compact
     ? [
-        [36, 75, -5],
-        [361, 130, 4],
-        [55, 630, 3],
-        [362, 566, -4],
+        [36, 60, -5],
+        [361, 101, 4],
+        [55, 607, 3],
+        [362, 536, -4],
       ]
     : [
         [159, 162, -5],
@@ -187,7 +189,7 @@ export function demo(compact: boolean): Library {
       angle: compact ? -4 : 5,
       z: 5,
       x: compact ? 192 : 406,
-      y: compact ? 442 : 507,
+      y: compact ? 414 : 507,
       html: '<b><span style="font-family:Caveat;font-size:22pt">Пересмотреть</span></b><br><span style="font-size:21pt">на выходных!</span><br><span style="font-family:PT Serif;font-size:28pt">♡</span>',
     },
   ]

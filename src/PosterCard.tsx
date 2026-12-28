@@ -127,7 +127,7 @@ export function Movable({
       className={'movable ' + className}
       style={{ x, y, rotate: angle, zIndex: z }}
       initial={fresh ? { opacity: 0, scale: 0.32 } : false}
-      animate={{ opacity: 1, scale: dragging ? 1.045 : 1 }}
+      animate={{ opacity: 1, scale: dragging && !sync ? 1.045 : 1 }}
       transition={spring}
       data-drag={dragging}
       aria-label={label}
@@ -234,6 +234,9 @@ export function PosterCard({
           transition={{ type: 'spring', stiffness: 160, damping: 22 }}
         >
           <div className="face front" inert={back} aria-hidden={back}>
+            {!p.pins.length && b.layout === 'chaos' && (
+              <i className={'tape ' + (p.angle < 0 ? 'tilted' : '')} />
+            )}
             <img src={src} alt={p.title} draggable={false} />
             <button className="flip-key" aria-label={'Перевернуть · ' + p.title} onClick={flip} />
             {children}

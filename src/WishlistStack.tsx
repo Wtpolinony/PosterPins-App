@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useEffect, useState, type FormEvent } from 'react'
 import { Bookmark, ChevronLeft, ChevronRight, CloudUpload, Link2, Plus, Trash2 } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { film, uid, compress, type Poster, type Library } from './db'
@@ -13,8 +13,16 @@ export function AddFilm({ close, add }: { close: () => void; add: Add }) {
     [busy, setBusy] = useState(false),
     [wish, setWish] = useState(false)
   const [error, setError] = useState('')
+  const active = useRef(true)
+  useEffect(
+    () => () => {
+      active.current = false
+    },
+    [],
+  )
   async function read(input: string | File) {
     setError('')
+    setSrc('')
     setBusy(true)
     try {
       const data = await compress(input)
@@ -34,7 +42,7 @@ export function AddFilm({ close, add }: { close: () => void; add: Add }) {
   async function submit(e: FormEvent) {
     e.preventDefault()
     const image = src || (remote && (await read(link)))
-    if (image && title.trim()) {
+    if (active.current && image && title.trim()) {
       add(film(title.trim(), uid()), wish, image)
       close()
     }
@@ -116,6 +124,7 @@ export function AddFilm({ close, add }: { close: () => void; add: Add }) {
             autoFocus
             className="input"
             placeholder="Например, Интерстеллар"
+            disabled={busy && remote}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />
@@ -124,6 +133,7 @@ export function AddFilm({ close, add }: { close: () => void; add: Add }) {
           Куда добавить
           <select
             className="input"
+            disabled={busy && remote}
             value={wish ? 'wish' : 'wall'}
             onChange={(e) => setWish(e.target.value === 'wish')}
           >
