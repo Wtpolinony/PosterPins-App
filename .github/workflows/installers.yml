@@ -8,6 +8,12 @@ on:
         required: true
         type: string
 
+      platform:
+        description: Target
+        type: choice
+        default: all
+        options: [all, macOS-universal, Windows-x64, Android]
+
 permissions:
   contents: read
 
@@ -16,14 +22,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            platform: Windows-x64
-          - os: macos-latest
-            platform: macOS-universal
-          - os: ubuntu-latest
-            platform: Android
-    runs-on: ${{ matrix.os }}
+        platform: ${{ fromJSON(inputs.platform == 'all' && '["macOS-universal","Windows-x64","Android"]' || format('["{0}"]', inputs.platform)) }}
+    runs-on: ${{ matrix.platform == 'Windows-x64' && 'windows-latest' || matrix.platform == 'macOS-universal' && 'macos-latest' || 'ubuntu-latest' }}
     timeout-minutes: 40
     defaults:
       run:
@@ -65,9 +65,13 @@ jobs:
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
           npm run tauri -- build --target universal-apple-darwin --bundles dmg
           bundle=src-tauri/target/universal-apple-darwin/release/bundle
-          lipo -verify_arch x86_64 arm64 "$bundle/macos/PosterPins.app/Contents/MacOS/posterpins"
           cp "$bundle"/dmg/*.dmg "out/$NAME.dmg"
           hdiutil verify "out/$NAME.dmg"
+          mount="$RUNNER_TEMP/pp-dmg"
+          hdiutil attach "out/$NAME.dmg" -readonly -nobrowse -mountpoint "$mount"
+          trap 'hdiutil detach "$mount"' EXIT
+          lipo "$mount/PosterPins.app/Contents/MacOS/posterpins" -verify_arch x86_64 arm64
+          codesign --verify --deep --strict "$mount/PosterPins.app"
       - uses: actions/setup-java@v4
         if: runner.os == 'Linux'
         with:
