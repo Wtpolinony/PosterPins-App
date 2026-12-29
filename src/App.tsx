@@ -602,5 +602,11 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
   )
 }
 createRoot(document.getElementById('root')!).render(<App />)
-if (import.meta.env.PROD && !isTauri() && !Capacitor.isNativePlatform() && 'serviceWorker' in navigator)
+if (
+  location.protocol !== 'file:' &&
+  import.meta.env.PROD &&
+  !isTauri() &&
+  !Capacitor.isNativePlatform() &&
+  'serviceWorker' in navigator
+)
   void navigator.serviceWorker.register('./sw.js')
