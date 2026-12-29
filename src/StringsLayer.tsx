@@ -125,6 +125,9 @@ export function useStrings({ b, edit, tool, world, scale, back }: Props) {
           onPointerDown={(e) => pinDown(e, pin)}
           onPointerMove={pinMove}
           onPointerCancel={cancel}
+          onLostPointerCapture={() => {
+            if (origin.current) cancel()
+          }}
           onPointerUp={(e) => pinUp(e, p, pin)}
         />
       )),

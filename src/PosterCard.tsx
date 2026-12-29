@@ -5,12 +5,14 @@ import { createPortal } from 'react-dom'
 import { Confirm } from './BoardSwitcher'
 import { RichTextEditor } from './RichTextEditor'
 import { W, H, clamp, fields, type Point, type Pose } from './themes'
+import { LIMIT, type useCamera } from './useCamera'
 import { type Poster, type Board } from './db'
 
 export type MotionProps = {
   pose: Pose
   z: number
   scale: number
+  camera: Pick<ReturnType<typeof useCamera>, 'at' | 'edge'>
   canMove: boolean
   raise: () => void
   move: (pt: Point) => void
@@ -30,6 +32,7 @@ export function Movable({
   z,
   canMove,
   scale,
+  camera,
   raise,
   move,
   tap,
@@ -50,6 +53,7 @@ export function Movable({
     x: number
     y: number
     drag: boolean
+    pt: Point
   } | null>(null)
   const [dragging, setDragging] = useState(false)
   const syncRef = useRef(sync)
@@ -78,15 +82,40 @@ export function Movable({
     )
       return
     e.currentTarget.setPointerCapture(e.pointerId)
+    const pt = { x: e.clientX, y: e.clientY },
+      local = camera.at(pt)
     start.current = {
+      pt,
       pointer: e.pointerId,
       cx: e.clientX,
       cy: e.clientY,
-      x: x.get(),
-      y: y.get(),
+      x: x.get() - local.x,
+      y: y.get() - local.y,
       drag: false,
     }
   }
+  function follow() {
+    const s = start.current
+    if (!s?.drag) return
+    const pt = camera.at(s.pt)
+    x.set(s.x + pt.x)
+    y.set(s.y + pt.y)
+  }
+  useLayoutEffect(() => {
+    if (!dragging) return
+    let frame = 0,
+      last = performance.now()
+    const tick = (time: number) => {
+      const s = start.current
+      if (!s?.drag) return
+      camera.edge(s.pt, clamp(time - last, 0, 35))
+      last = time
+      follow()
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [dragging])
   function drag(e: PointerEvent<HTMLDivElement>) {
     const s = start.current
     if (!s || s.pointer !== e.pointerId) return
@@ -102,8 +131,8 @@ export function Movable({
       }
     }
     if (canMove && s.drag) {
-      x.set(s.x + dx / scale)
-      y.set(s.y + dy / scale)
+      s.pt = { x: e.clientX, y: e.clientY }
+      follow()
     }
   }
   function up(e: PointerEvent<HTMLDivElement>) {
@@ -116,7 +145,7 @@ export function Movable({
       return
     }
     if (canMove) {
-      const point = { x: clamp(x.get(), 15, 1e6), y: clamp(y.get(), 15, 1e6) }
+      const point = { x: clamp(x.get(), -LIMIT, LIMIT), y: clamp(y.get(), -LIMIT, LIMIT) }
       move(point)
       animate(x, point.x, spring)
       animate(y, point.y, spring)
@@ -134,6 +163,13 @@ export function Movable({
       onPointerDown={down}
       onPointerMove={drag}
       onPointerUp={up}
+      onLostPointerCapture={(e) => {
+        if (start.current?.pointer === e.pointerId) {
+          start.current = null
+          setDragging(false)
+          resting()
+        }
+      }}
       onPointerCancel={() => {
         start.current = null
         setDragging(false)

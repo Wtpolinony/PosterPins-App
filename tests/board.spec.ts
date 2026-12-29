@@ -76,7 +76,8 @@ test('перемещение, все сетки, булавки и нити', as
     dest = await center(p.locator('[data-pin]').nth(3))
   await drag(p, p.locator('[data-pin]').nth(2), dest.x - pt.x, dest.y - pt.y)
   await expect(p.locator('.wire')).toHaveCount(2)
-  await p.locator('.wire .snip').last().hover({ force: true })
+  const spot = await onPath(p.locator('.wire .hit').last(), 0.5)
+  await p.mouse.move(spot.x, spot.y)
   await p.locator('.wire .snip').last().click()
   await expect(p.locator('.wire')).toHaveCount(1)
   await expect(p.locator('.app')).toHaveAttribute('data-saved', 'true')
@@ -248,13 +249,11 @@ test('параметры оборота и повреждённая копия',
   await p.getByLabel('Формат оценки').selectOption('stamp')
   await p.getByLabel('Дата пересмотра', { exact: true }).check()
   await button(p, 'Данные').click()
-  await p
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'invalid.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from('{"version":1,"boards":[]}'),
-    })
+  await p.locator('input[type=file]').setInputFiles({
+    name: 'invalid.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"version":1,"boards":[]}'),
+  })
   await expect(p.getByRole('alert')).toContainText('повреждён')
   await button(p, 'Закрыть').click()
   await p.locator('.poster').first().click()
@@ -278,4 +277,86 @@ test('цвет и снятие булавки, перенос стикера', a
   const before = await center(sticky)
   await drag(p, p.locator('.note-top'), 38, -32)
   expect((await center(sticky)).x - before.x).toBeCloseTo(38, 0)
+})
+async function onPath(path: Locator, t: number) {
+  return path.evaluate((el: SVGPathElement, t) => {
+    const { x, y } = el.getPointAtLength(el.getTotalLength() * t).matrixTransform(el.getScreenCTM()!)
+    return { x, y }
+  }, t)
+}
+test('цвет и натяжение готовой нити', async ({ page: p }) => {
+  const hit = p.locator('.wire .hit').first()
+  const click = async () => {
+    const pt = await onPath(hit, 0.45)
+    await p.mouse.click(pt.x, pt.y)
+  }
+  await click()
+  const dialog = p.locator('.wire-menu')
+  await expect(dialog).toBeVisible()
+  await dialog.getByTitle('Синий').click()
+  await dialog.getByLabel('Провисание').selectOption('straight')
+  await expect(hit).toHaveAttribute('d', / L /)
+  await expect(p.locator('.wire path').nth(2)).toHaveAttribute('stroke', '#3186fb')
+  await expect(p.locator('.app')).toHaveAttribute('data-saved', 'true')
+  await p.reload()
+  await expect(hit).toHaveAttribute('d', / L /)
+  await button(p, 'Настройки').click()
+  await p.getByLabel('Провисание').selectOption('deep')
+  await button(p, 'Применить ко всем нитям').click()
+  await expect(hit).toHaveAttribute('d', / Q /)
+})
+test('далёкая область, отрицательные координаты, возврат и масштаб у курсора', async ({ page: p }) => {
+  const first = p.locator('.poster').first()
+  const initial = await center(first)
+  await p.mouse.move(initial.x, initial.y)
+  await p.keyboard.down('Control')
+  await p.mouse.wheel(0, -60)
+  await p.keyboard.up('Control')
+  await expect(p.locator('.percent')).not.toHaveText('100%')
+  expect((await center(first)).x).toBeCloseTo(initial.x, 0)
+  await p.locator('.percent').click()
+  await p.mouse.move(600, 280)
+  await p.mouse.wheel(-6400, -3800)
+  await expect.poll(async () => (await center(first)).x).toBeGreaterThan(6000)
+  await button(p, 'Добавить стикер').click()
+  await button(p, 'Мятный').click()
+  const note = p.locator('.sticky').last()
+  await p.waitForTimeout(700)
+  await expect(note).toBeInViewport()
+  await p.reload()
+  await expect(p.locator('.sticky')).toHaveCount(2)
+  await expect(note).toBeInViewport()
+  await button(p, 'Вместить на экран').click()
+  await expect(first).toBeInViewport()
+  await expect(note).toBeInViewport()
+})
+test('автопрокрутка у края и жест двумя пальцами', async ({ browser }) => {
+  const p = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  await p.route('https://fonts.googleapis.com/**', (r) => r.abort())
+  await p.goto('/')
+  const card = p.locator('.poster').first()
+  await card.waitFor()
+  const cd = await p.context().newCDPSession(p)
+  const start = await center(card)
+  await cd.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] })
+  await cd.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 6, y: start.y }] })
+  await p.waitForTimeout(550)
+  await cd.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await p.locator('.percent').tap()
+  expect((await center(card)).x).toBeLessThan(-80)
+  const mid = { x: 170, y: 305 }
+  const pair = (d: number) => [
+    { x: mid.x - d, y: mid.y, id: 1 },
+    { x: mid.x + d, y: mid.y, id: 2 },
+  ]
+  await cd.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pair(48) })
+  await cd.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pair(96) })
+  await cd.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(p.locator('.percent')).toHaveText('200%')
+  await expect(p.locator('.back:not([inert])')).toHaveCount(0)
+  await p.close()
 })

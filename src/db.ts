@@ -45,8 +45,8 @@ const wire = z.object({
 })
 const item = {
   id: key,
-  x: z.number().min(0).max(1e6),
-  y: z.number().min(0).max(1e6),
+  x: z.number().min(-1e6).max(1e6),
+  y: z.number().min(-1e6).max(1e6),
   angle: z.number().min(-6).max(6),
   z: z.number().int().nonnegative(),
   html: z.string().transform(cleanHTML),

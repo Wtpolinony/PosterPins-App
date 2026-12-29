@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Hand,
@@ -36,7 +36,8 @@ import { WishlistStack, AddFilm } from './WishlistStack'
 import { PosterCard } from './PosterCard'
 import { StickyNote } from './StickyNote'
 import { useStrings, type Tool } from './StringsLayer'
-import { clamp, W, H, N, noteColors, pinColors, threadColors, type Point, type Pose } from './themes'
+import { clamp, W, H, N, noteColors, pinColors, threadColors, type Pose } from './themes'
+import { useCamera, LIMIT, type Frame } from './useCamera'
 import './styles.css'
 
 function App() {
@@ -135,16 +136,13 @@ const tools = {
 type DeskProps = { saved: boolean; data: Library; change: Change; undo?: () => void; redo?: () => void }
 function Desk({ saved, data, change, undo, redo }: DeskProps) {
   const b = data.boards.find((b) => b.id === data.active)!
-  const viewport = useRef<HTMLDivElement>(null),
-    world = useRef<HTMLDivElement>(null)
   const [size, resize] = useState({ w: innerWidth, h: innerHeight - (innerWidth < 740 ? 110 : 76) })
-  const [zoom, setZoom] = useState(1)
+
   const [back, flipTo] = useState<string>()
   const [fresh, setFresh] = useState('')
   const [modal, open] = useState<'settings' | 'stickers' | 'film'>()
   const [tool, choose] = useState<Tool>('cursor')
   const [palette, pick] = useState(false)
-  const pan = useRef<{ x: number; y: number; id: number } | null>(null)
   const small = size.w < 740
   const free = b.layout === 'chaos'
   const base = free
@@ -154,9 +152,9 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
     : small
       ? Math.min(1, size.w / (b.layout === 'rows' ? 738 : 642))
       : 1
+  const camera = useCamera(b.id, b.layout, size, base, tool === 'hand')
+  const { viewport, world, zoom } = camera
   const scale = base * zoom
-  const vw = size.w / scale,
-    vh = size.h / scale
   const pad = small ? 22 : 92
   const offset = b.layout === 'rows' ? W / 2 : 0
   const cols = Math.max(1, Math.floor((size.w / base - pad * 2 + 32 - offset) / (W + 32)))
@@ -173,16 +171,6 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
           angle: 0,
         }
   })
-  const right = Math.max(0, ...poses.map((p) => p.x + W + 30), ...b.notes.map((n) => n.x + N + 25))
-  const bottom = Math.max(
-    0,
-    ...poses.map((p) => p.y + H + (free ? 34 : 135)),
-    ...b.notes.map((n) => n.y + N + 34),
-  )
-  const dx = Math.max(0, (vw - Math.max(right, small ? 660 : 1440)) / 2) * (free ? 1 : 0)
-  const dy = free ? Math.max(0, (vh - Math.max(bottom, small ? 1240 : 790)) / 2) : 0
-  const width = Math.max(vw, right),
-    height = Math.max(vh, bottom)
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([e]) =>
       resize({ w: e.contentRect.width, h: e.contentRect.height }),
@@ -201,29 +189,49 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
     edit({ notes: b.notes.map((v) => (v === n ? { ...n, ...patch } : v)) })
   }
   function center(w: number, h: number) {
-    const el = viewport.current!
-    return {
-      x: Math.max(20, (el.scrollLeft + size.w / 2) / scale - w / 2 - dx),
-      y: Math.max(20, (el.scrollTop + size.h / 2) / scale - h / 2 - dy),
-    }
+    const c = camera.view.current
+    return { x: clamp(c.x - w / 2, -LIMIT, LIMIT), y: clamp(c.y - h / 2, -LIMIT, LIMIT) }
   }
-  function focus(p: Point, z = zoom) {
-    const s = base * z
-    setZoom(z)
-    requestAnimationFrame(() =>
-      viewport.current?.scrollTo({
-        left: Math.max(0, p.x * s - size.w / 2),
-        top: Math.max(0, p.y * s - size.h / 2),
-      }),
-    )
+  const oldZoom = useRef<Frame | undefined>(undefined)
+  function closeBack() {
+    flipTo(undefined)
+    if (oldZoom.current) camera.draw(oldZoom.current)
+    oldZoom.current = undefined
   }
   function reset() {
     oldZoom.current = undefined
     flipTo(undefined)
-    setZoom(1)
     choose('cursor')
     pick(false)
-    viewport.current?.scrollTo(0, 0)
+    camera.draw(camera.home)
+  }
+  function fit() {
+    const boxes = [
+      ...poses.map((p) => ({ ...p, w: W, h: H })),
+      ...b.notes.map((n) => ({ ...n, w: N, h: N })),
+    ]
+    if (!boxes.length) {
+      reset()
+      return
+    }
+    const left = Math.min(...boxes.map((p) => p.x)),
+      right = Math.max(...boxes.map((p) => p.x + p.w))
+    const top = Math.min(...boxes.map((p) => p.y)),
+      bottom = Math.max(...boxes.map((p) => p.y + p.h))
+    const margin = small ? 28 : 180,
+      footer = small ? 140 : 70
+    const zoom = Math.min(
+      1,
+      (size.w - margin) / (right - left + 48) / base,
+      Math.max(100, size.h - footer) / (bottom - top + 55) / base,
+    )
+    oldZoom.current = undefined
+    flipTo(undefined)
+    camera.draw({
+      x: (left + right) / 2,
+      y: (top + bottom) / 2 + (small ? 54 : 14) / (zoom * base),
+      zoom,
+    })
   }
   function add(p: Poster, wish: boolean, src?: string) {
     const images = src ? { ...data.images, [p.image]: src } : data.images
@@ -242,10 +250,16 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
       boards: data.boards.map((v) => (v === b ? { ...b, posters: [...b.posters, next] } : v)),
       wishlist: data.wishlist.filter((v) => v !== p),
     })
-    if (!free)
-      requestAnimationFrame(() =>
-        viewport.current?.scrollTo({ top: viewport.current.scrollHeight, behavior: 'smooth' }),
-      )
+    if (!free) {
+      const i = b.posters.length,
+        row = Math.floor(i / cols),
+        col = i % cols
+      camera.draw({
+        x: left + col * (W + 32) + (row % 2) * offset + W / 2,
+        y: 54 + row * (H + 36) + (b.layout === 'columns' && col % 2 ? H / 2 : 0) + H / 2,
+        zoom,
+      })
+    }
   }
   function remove(p: Poster, wish: boolean) {
     const remaining = {
@@ -261,48 +275,29 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
       boards: data.boards.map((v) => (v === b ? remaining : v)),
       wishlist: wish ? [{ ...p, id: uid(), pins: [] }, ...data.wishlist] : data.wishlist,
     })
-    reset()
+    closeBack()
   }
-  const oldZoom = useRef<number | undefined>(undefined)
   function flip(p: Poster, i: number) {
     if (tool === 'hand' || tool === 'thread') return
     if (back === p.id) {
-      flipTo(undefined)
-      if (oldZoom.current !== undefined) {
-        setZoom(oldZoom.current)
-        oldZoom.current = undefined
-      }
+      closeBack()
       return
     }
     flipTo(p.id)
     poster(p, { z: nextZ })
-    if (scale < 0.92) {
-      oldZoom.current ??= zoom
-      focus(
-        { x: poses[i].x + W / 2, y: poses[i].y + H / 2 },
-        Math.min(1.15, size.w / 300, size.h / 450) / base,
-      )
+    if (scale < 0.92 || scale * H > size.h - 35) {
+      oldZoom.current ??= camera.view.current
+      camera.draw({
+        x: poses[i].x + W / 2,
+        y: poses[i].y + H / 2,
+        zoom: Math.min(1.15, size.w / 300, size.h / 450) / base,
+      })
     }
-  }
-  function panStart(e: PointerEvent<HTMLDivElement>) {
-    if (!e.currentTarget.contains(e.target as Node)) return
-    if (!e.isPrimary || e.button !== 0) return
-    if (tool !== 'hand' && (e.target as Element).closest('.movable,.wire')) return
-    if (tool !== 'hand' && e.pointerType === 'touch') return
-    const el = e.currentTarget
-    pan.current = { id: e.pointerId, x: el.scrollLeft + e.clientX, y: el.scrollTop + e.clientY }
-    el.setPointerCapture(e.pointerId)
   }
   function selectTool(t: Tool) {
     pick((t === 'pin' || t === 'thread') && (t !== tool || !palette))
     choose(t)
-    if (t === 'pin' || t === 'thread') {
-      flipTo(undefined)
-      if (oldZoom.current !== undefined) {
-        setZoom(oldZoom.current)
-        oldZoom.current = undefined
-      }
-    }
+    if (t === 'pin' || t === 'thread') closeBack()
   }
   function sticker(color: Note['color']) {
     const n = { id: uid(), ...center(N, N), color, html: '', z: nextZ, angle: tilt() }
@@ -312,11 +307,8 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
     selectTool('cursor')
   }
   function magnify(step: number) {
-    const v = viewport.current!
-    focus(
-      { x: (v.scrollLeft + size.w / 2) / scale, y: (v.scrollTop + size.h / 2) / scale },
-      clamp(Math.round((zoom + step) * 10) / 10, 0.3, 3),
-    )
+    const z = zoom <= 0.1 ? zoom * (step < 0 ? 0.65 : 1.55) : Math.round((zoom + step) * 10) / 10
+    camera.draw({ ...camera.view.current, zoom: clamp(z, 0.0001, 6) })
   }
   return (
     <div className="app" data-saved={saved}>
@@ -335,7 +327,8 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
         <LayoutMenu
           layout={b.layout}
           set={(layout) => {
-            reset()
+            closeBack()
+            selectTool('cursor')
             edit({ layout })
           }}
         />
@@ -369,74 +362,53 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
         </button>
       </header>
       <main className={'texture ' + b.wall}>
-        <div
-          className={'viewport tool-' + tool}
-          data-free={free}
-          ref={viewport}
-          onPointerDownCapture={panStart}
-          onPointerMove={(e) => {
-            const s = pan.current
-            if (s?.id === e.pointerId) e.currentTarget.scrollTo(s.x - e.clientX, s.y - e.clientY)
-          }}
-          onLostPointerCapture={() => (pan.current = null)}
-        >
-          <div
-            className="stage"
-            style={{ width: Math.ceil(width * scale), height: Math.ceil(height * scale) }}
-          >
-            <div
-              className="world"
-              ref={world}
-              style={{
-                width: width - dx,
-                height: height - dy,
-                transform: `scale(${scale}) translate(${dx}px,${dy}px)`,
-              }}
-            >
-              {b.posters.map((p, i) => (
-                <PosterCard
-                  key={p.id}
-                  b={b}
-                  p={p}
-                  src={data.images[p.image]}
-                  pose={poses[i]}
-                  z={p.z}
-                  canMove={free && tool === 'cursor'}
-                  scale={scale}
-                  fresh={fresh === p.id}
-                  sync={(pose) => strings.sync(p.id, pose)}
-                  move={(pt) => poster(p, pt)}
-                  raise={() => {
-                    if (p.z < nextZ - 1) poster(p, { z: nextZ })
-                  }}
-                  back={back === p.id}
-                  flip={() => flip(p, i)}
-                  update={(patch) => poster(p, patch)}
-                  remove={(wish) => remove(p, wish)}
-                  pinAt={tool === 'pin' ? (pt) => strings.add(p, pt) : undefined}
-                >
-                  {strings.heads(p)}
-                </PosterCard>
-              ))}
-              {b.notes.map((n) => (
-                <StickyNote
-                  key={n.id}
-                  note={n}
-                  pose={n}
-                  z={n.z}
-                  scale={scale}
-                  canMove={tool === 'cursor'}
-                  fresh={fresh === n.id}
-                  update={(patch) => note(n, patch)}
-                  remove={() => edit({ notes: b.notes.filter((v) => v !== n) })}
-                  raise={() => {
-                    if (n.z < nextZ - 1) note(n, { z: nextZ })
-                  }}
-                  move={(pt) => note(n, pt)}
-                />
-              ))}
-              {strings.layer}
-            </div>
+        <div className={'viewport tool-' + tool} data-free={free} ref={viewport} {...camera.events}>
+          <div className="world" ref={world}>
+            {b.posters.map((p, i) => (
+              <PosterCard
+                key={p.id}
+                b={b}
+                p={p}
+                src={data.images[p.image]}
+                pose={poses[i]}
+                z={p.z}
+                canMove={free && tool === 'cursor'}
+                scale={scale}
+                camera={camera}
+                fresh={fresh === p.id}
+                sync={(pose) => strings.sync(p.id, pose)}
+                move={(pt) => poster(p, pt)}
+                raise={() => {
+                  if (p.z < nextZ - 1) poster(p, { z: nextZ })
+                }}
+                back={back === p.id}
+                flip={() => flip(p, i)}
+                update={(patch) => poster(p, patch)}
+                remove={(wish) => remove(p, wish)}
+                pinAt={tool === 'pin' ? (pt) => strings.add(p, pt) : undefined}
+              >
+                {strings.heads(p)}
+              </PosterCard>
+            ))}
+            {b.notes.map((n) => (
+              <StickyNote
+                key={n.id}
+                note={n}
+                pose={n}
+                z={n.z}
+                scale={scale}
+                camera={camera}
+                canMove={tool === 'cursor'}
+                fresh={fresh === n.id}
+                update={(patch) => note(n, patch)}
+                remove={() => edit({ notes: b.notes.filter((v) => v !== n) })}
+                raise={() => {
+                  if (n.z < nextZ - 1) note(n, { z: nextZ })
+                }}
+                move={(pt) => note(n, pt)}
+              />
+            ))}
+            {strings.layer}
           </div>
         </div>
         {!b.posters.length && !b.notes.length && (
@@ -518,18 +490,18 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
           <button
             className="icon"
             aria-label="Уменьшить масштаб"
-            disabled={zoom <= 0.3}
+            disabled={zoom <= 0.0001}
             onClick={() => magnify(-0.1)}
           >
             <Minus size={17} />
           </button>
           <button className="percent" title="Сбросить масштаб" onClick={reset}>
-            {Math.round(zoom * 100)}%
+            {zoom < 0.01 ? '<1' : Math.round(zoom * 100)}%
           </button>
           <button
             className="icon"
             aria-label="Увеличить масштаб"
-            disabled={zoom >= 3}
+            disabled={zoom >= 6}
             onClick={() => magnify(0.1)}
           >
             <Plus size={17} />
@@ -539,20 +511,7 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
             className="icon"
             aria-label="Вместить на экран"
             title="Вместить на экран"
-            onClick={() => {
-              reset()
-              const x = Math.max(
-                ...poses.map((p) => p.x + W + 35),
-                ...b.notes.map((n) => n.x + N + 35),
-                1,
-              )
-              const y = Math.max(
-                ...poses.map((p) => p.y + H + 55),
-                ...b.notes.map((n) => n.y + N + 55),
-                1,
-              )
-              setZoom(Math.min(1, size.w / x / base, size.h / y / base))
-            }}
+            onClick={fit}
           >
             <Maximize size={17} />
           </button>

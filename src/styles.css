@@ -1022,17 +1022,15 @@ main {
 .viewport {
   position: absolute;
   inset: 0;
-  overflow: auto;
+  overflow: clip;
+  touch-action:none;
   overscroll-behavior: none;
   scrollbar-width: none;
   user-select: none;
   isolation: isolate;
 }
-.stage {
-  overflow: clip;
-  position: relative;
-}
 .world {
+  width:100%;height:100%;will-change:transform;
   position: absolute;
   left: 0;
   top: 0;
@@ -1180,16 +1178,14 @@ main {
   .viewport {
     bottom: 0;
   }
-  .stage {
-    margin-bottom: 150px;
-  }
+
   .note-top {
     opacity: 0.42;
   }
 }
 
 .viewport[data-free='false'] .poster {
-  touch-action: pan-y;
+  touch-action: none;
   cursor: pointer;
 }
 .tape {
