@@ -47,15 +47,17 @@ export function useStrings({ b, edit, tool, world, scale, back }: Props) {
         setMenu(undefined)
       }
     }
-    function close(e: globalThis.PointerEvent) {
+    function close(e: Event) {
       if (!(e.target as Element).closest('.pin-menu')) setMenu(undefined)
       if (!(e.target as Element).closest('[data-pin],.tools')) cancel()
     }
     document.addEventListener('keydown', escape)
     document.addEventListener('pointerdown', close, true)
+    document.addEventListener('wheel', close, true)
     return () => {
       document.removeEventListener('keydown', escape)
       document.removeEventListener('pointerdown', close, true)
+      document.removeEventListener('wheel', close, true)
     }
   }, [])
   function pins(p: Poster, list: Pin[]) {

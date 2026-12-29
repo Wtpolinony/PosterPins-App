@@ -78,6 +78,7 @@ export function RichTextEditor({ html, onChange, placeholder = 'Заметки �
     document.addEventListener('pointerdown', close, true)
     document.addEventListener('focusin', close)
     el.addEventListener('focus', selection)
+    el.addEventListener('cameramove', scroll)
     window.addEventListener('scroll', scroll, true)
     window.addEventListener('resize', scroll)
     return () => {
@@ -85,6 +86,7 @@ export function RichTextEditor({ html, onChange, placeholder = 'Заметки �
       document.removeEventListener('pointerdown', close, true)
       document.removeEventListener('focusin', close)
       el.removeEventListener('focus', selection)
+      el.removeEventListener('cameramove', scroll)
       window.removeEventListener('scroll', scroll, true)
       window.removeEventListener('resize', scroll)
     }

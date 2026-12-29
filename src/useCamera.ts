@@ -48,6 +48,8 @@ export function useCamera(
     wall.style.setProperty('--wall-x', left + 'px')
     wall.style.setProperty('--wall-y', top + 'px')
     wall.style.setProperty('--wall-scale', String(scale))
+    if (document.activeElement?.classList.contains('editor'))
+      document.activeElement.dispatchEvent(new Event('cameramove'))
     if (frame.zoom !== view.current.zoom) setZoom(frame.zoom)
     view.current = frame
     if (persist) {
@@ -71,8 +73,10 @@ export function useCamera(
           !modified.current &&
           frame &&
           [frame.x, frame.y, frame.zoom].every(Number.isFinite)
-        )
+        ) {
+          modified.current = true
           draw(frame, false)
+        }
       })
       .catch(() => {})
     const save = () => storeFrame(key)
@@ -120,14 +124,8 @@ export function useCamera(
     const el = viewport.current!
     let safariScale = 0
     function wheel(e: WheelEvent) {
-      const target = e.target as HTMLElement
-      if (
-        !e.ctrlKey &&
-        !e.metaKey &&
-        target.closest('.editor,select,input') &&
-        target.scrollHeight > target.clientHeight
-      )
-        return
+      const nested = (e.target as Element).closest('.editor,select,input')
+      if (!e.ctrlKey && !e.metaKey && nested && nested.scrollHeight > nested.clientHeight) return
       e.preventDefault()
       if (safariScale) return
       const unit = e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? el.clientHeight : 1
