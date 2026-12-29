@@ -1,0 +1,104 @@
+name: PosterPins installers
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (vX.Y.Z)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: Windows-x64
+          - os: macos-latest
+            platform: macOS-universal
+          - os: ubuntu-latest
+            platform: Android
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Validate release tag
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "NAME=PosterPins-$TAG-${{ matrix.platform }}" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: |
+          test "v$(node -p "require('./package.json').version")" = "$TAG"
+          npm ci
+          mkdir out
+      - if: runner.os != 'Linux'
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+      - name: Windows NSIS
+        if: runner.os == 'Windows'
+        run: |
+          npm run tauri -- build --bundles nsis
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe "out/$NAME.exe"
+          file "out/$NAME.exe" | grep 'PE32'
+      - name: Universal macOS disk image
+        if: runner.os == 'macOS'
+        env:
+          APPLE_SIGNING_IDENTITY: '-'
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          npm run tauri -- build --target universal-apple-darwin --bundles dmg
+          bundle=src-tauri/target/universal-apple-darwin/release/bundle
+          lipo -verify_arch x86_64 arm64 "$bundle/macos/PosterPins.app/Contents/MacOS/posterpins"
+          cp "$bundle"/dmg/*.dmg "out/$NAME.dmg"
+          hdiutil verify "out/$NAME.dmg"
+      - uses: actions/setup-java@v4
+        if: runner.os == 'Linux'
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Android release
+        if: runner.os == 'Linux'
+        run: |
+          npm run android:sync
+          IFS=. read -r major minor patch <<< "${TAG#v}"
+          code=$((major*1000000+minor*1000+patch))
+          sed -i -E "s/versionCode [0-9]+/versionCode $code/;s/versionName \"[^\"]+\"/versionName \"${TAG#v}\"/" android/app/build.gradle
+          bash android/gradlew -p android assembleRelease --no-daemon
+      - name: Sign and verify APK
+        if: runner.os == 'Linux'
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: |
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          key="$RUNNER_TEMP/release.p12"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE" | base64 -d > "$key"
+          "$tools" sign --ks "$key" --ks-pass env:STORE_PASSWORD --out "out/$NAME.apk" android/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$tools" verify --verbose --print-certs "out/$NAME.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: |
+            out/*.exe
+            out/*.dmg
+            out/*.apk
+          if-no-files-found: error
+          retention-days: 7

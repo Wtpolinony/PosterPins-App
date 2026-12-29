@@ -24,3 +24,6 @@ android/
 test-results/
 playwright-report/
 dist-native/
+
+# Local Android signing material
+/.signing/
