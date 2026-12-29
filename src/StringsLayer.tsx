@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type RefObject, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Trash2 } from 'lucide-react'
-import { clamp, H, W, rotate, pinColors, type Pose, type Point } from './themes'
+import { clamp, H, W, rotate, pinColors, threadColors, type Pose, type Point } from './themes'
 import { uid, withoutPin, type Board, type Edit, type Pin, type Poster } from './db'
-import { Palette } from './SettingsModal'
+import { Palette, TensionMenu } from './SettingsModal'
 
 export type Tool = 'cursor' | 'hand' | 'pin' | 'thread'
 type Props = {
@@ -139,6 +139,7 @@ export function useStrings({ b, edit, tool, world, scale, back }: Props) {
           end={end}
           back={back}
           tool={tool}
+          scale={scale}
         />
         {menu &&
           createPortal(
@@ -194,14 +195,38 @@ function StringsLayer({
   end,
   back,
   tool,
-}: Pick<Props, 'b' | 'edit' | 'back' | 'tool'> & {
+  scale,
+}: Pick<Props, 'scale' | 'b' | 'edit' | 'back' | 'tool'> & {
   positions: Positions
   refresh: RefObject<() => void>
   start?: string
   end?: Point
 }) {
   const [, redraw] = useState(0)
-  const [shown, show] = useState<string>()
+
+  const [menu, show] = useState<{ id: string; x: number; y: number }>()
+  const selected = b.wires.find((w) => w.id === menu?.id)
+  function change(patch: Partial<Board['wires'][number]>) {
+    edit({ wires: b.wires.map((w) => (w === selected ? { ...w, ...patch } : w)) })
+  }
+  useEffect(() => {
+    if (!menu) return
+    function close(e: Event) {
+      if (!(e.target as Element).closest?.('.wire-menu')) show(undefined)
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key === 'Escape') show(undefined)
+    }
+    document.addEventListener('pointerdown', close, true)
+    document.addEventListener('wheel', close, true)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', close, true)
+      document.removeEventListener('wheel', close, true)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [menu])
+
   // При движении пересчитывается только слой нитей. Положение читается из MotionValue, включая кадры пружины.
   refresh.current = () => {
     if (b.wires.length || start) redraw((i) => i + 1)
@@ -215,19 +240,21 @@ function StringsLayer({
     a: Point | undefined,
     d: Point | undefined,
     color: Board['thread'],
+    sagType: Board['sag'],
     preview = false,
   ) {
     if (!a || !d) return null
     const dx = d.x - a.x,
       dy = d.y - a.y,
       len = Math.hypot(dx, dy)
-    const sag = Math.min(110, len * 0.24)
+    const sag = Math.min(110, len * 0.24) * { straight: 0, light: 0.45, normal: 1, deep: 2.2 }[sagType]
     const cx = a.x + dx / 2,
       cy = a.y + dy / 2 + sag
     const margin = Math.min(0.22, 7 / Math.max(1, len))
-    const path = `M ${a.x + dx * margin} ${a.y + dy * margin} Q ${cx} ${cy} ${d.x - dx * margin} ${d.y - dy * margin}`
+    const gap = Math.min(32, 1500 / Math.max(1, len))
+    const path = `M ${a.x + dx * margin} ${a.y + dy * margin} ${sag ? 'Q ' + cx + ' ' + cy : 'L'} ${d.x - dx * margin} ${d.y - dy * margin}`
     return (
-      <g key={id} className={preview ? 'preview' : shown === id ? 'wire shown' : 'wire'}>
+      <g key={id} className={preview ? 'preview' : menu?.id === id ? 'wire shown' : 'wire'}>
         <path
           d={path}
           transform="translate(1 4)"
@@ -243,23 +270,34 @@ function StringsLayer({
             <path
               className="hit"
               pathLength={100}
-              strokeDasharray="0 9 82 9"
+              strokeDasharray={`0 ${gap} ${100 - 2 * gap} ${gap}`}
               d={path}
               stroke="transparent"
-              strokeWidth="17"
-              onPointerDown={(e) => {
+              strokeWidth={Math.max(14, 18 / scale)}
+              role="button"
+              aria-label="Изменить нить"
+              tabIndex={0}
+              onClick={(e) => {
                 e.stopPropagation()
-                show(shown === id ? undefined : id)
+                show({ id, x: e.clientX, y: e.clientY })
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  const r = e.currentTarget.getBoundingClientRect()
+                  show({ id, x: r.x + r.width / 2, y: r.y + r.height / 2 })
+                }
               }}
             />
             <g
-              transform={`translate(${cx} ${cy - sag / 2})`}
+              transform={`translate(${cx} ${cy - sag / 2}) scale(${1 / scale}) translate(0 -25)`}
               className="snip"
               role="button"
               aria-label="Удалить нить"
               onClick={() => edit({ wires: b.wires.filter((w) => w.id !== id) })}
             >
-              <circle r="14" fill="#242424" stroke="#fff9" />
+              <rect x="-14" y="0" width="28" height="19" fill="transparent" />
+              <circle r="13" fill="#242424" stroke="#fff9" />
               <path d="M-5-5L5 5M5-5L-5 5" stroke="white" strokeWidth="2" />
             </g>
           </>
@@ -268,9 +306,46 @@ function StringsLayer({
     )
   }
   return (
-    <svg className={'strings mode-' + tool} fill="none" width="100%" height="100%">
-      {b.wires.map((w) => thread(w.id, points.get(w.from), points.get(w.to), w.color))}
-      {start && end && thread('preview', points.get(start), end, b.thread, true)}
-    </svg>
+    <>
+      <svg className={'strings mode-' + tool} fill="none" width="100%" height="100%">
+        {b.wires.map((w) => thread(w.id, points.get(w.from), points.get(w.to), w.color, w.sag ?? b.sag))}
+        {start && end && thread('preview', points.get(start), end, b.thread, b.sag, true)}
+      </svg>
+      {menu &&
+        selected &&
+        createPortal(
+          <div
+            className="wire-menu panel"
+            role="dialog"
+            aria-label="Изменить нить"
+            style={{
+              left: clamp(menu.x - 125, 8, innerWidth - 258),
+              top: clamp(menu.y + 12, 8, innerHeight - 207),
+            }}
+          >
+            <h3>Цвет нити</h3>
+            <Palette
+              options={threadColors}
+              value={selected.color}
+              select={(color) => change({ color })}
+            />
+            <TensionMenu
+              value={selected.sag ?? b.sag}
+              select={(sag) => change({ sag: sag === b.sag ? undefined : sag })}
+            />
+            <button
+              className="delete flex items-center gap-2 py-1"
+              onClick={() => {
+                edit({ wires: b.wires.filter((w) => w !== selected) })
+                show(undefined)
+              }}
+            >
+              <Trash2 size={16} />
+              Удалить нить
+            </button>
+          </div>,
+          document.body,
+        )}
+    </>
   )
 }

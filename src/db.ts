@@ -3,6 +3,8 @@ import { z } from 'zod'
 import {
   keys,
   walls,
+  tension,
+  threadColors,
   papers,
   ratings,
   fields,
@@ -38,7 +40,8 @@ const wire = z.object({
   id: key,
   from: key,
   to: key,
-  color: z.enum(['red', 'blue', 'yellow', 'green', 'white']),
+  color: z.enum(keys(threadColors)),
+  sag: z.enum(keys(tension)).optional(),
 })
 const item = {
   id: key,
@@ -71,6 +74,7 @@ const board = z.object({
   visible: z.record(z.enum(keys(fields)), z.boolean()),
   pin: pin.shape.color,
   thread: wire.shape.color,
+  sag: z.enum(keys(tension)).default('normal'),
   posters: z.array(poster),
   notes: z.array(note),
   wires: z.array(wire),
@@ -119,6 +123,7 @@ export function newBoard(name: string): Board {
     format: 'half',
     pin: 'red',
     thread: 'red',
+    sag: 'normal',
     visible: { year: true, first: true, again: false, views: true, rating: true },
   }
 }

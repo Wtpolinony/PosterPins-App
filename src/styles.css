@@ -1274,3 +1274,9 @@ main {
     opacity: 1;
   }
 }
+.wire-menu{position:fixed;z-index:51;display:grid;gap:12px;padding:14px;width:250px;max-height:calc(100dvh - 16px);overflow:auto}
+.tension{display:flex;align-items:center;justify-content:space-between;font-size:13px;gap:10px}
+.tension select{border-radius:7px;background:#39393b;padding:7px 5px}
+.tool-colors .tension{margin:12px 0}
+.wire-menu .palette,.tool-colors .palette{justify-content:space-between}
+.strings .hit{touch-action:none}

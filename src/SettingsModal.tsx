@@ -4,7 +4,7 @@ import { isTauri } from '@tauri-apps/api/core'
 import { Capacitor } from '@capacitor/core'
 import { Confirm, Modal } from './BoardSwitcher'
 import { validate, type Library, type Board, type Edit, type Change } from './db'
-import { keys, papers, walls, fields, ratings, pinColors, colorNames } from './themes'
+import { keys, tension, papers, walls, fields, ratings, pinColors, colorNames } from './themes'
 
 export function Palette<T extends keyof typeof colorNames>({
   options,
@@ -30,6 +30,31 @@ export function Palette<T extends keyof typeof colorNames>({
         </button>
       ))}
     </div>
+  )
+}
+
+export function TensionMenu({
+  value,
+  select,
+}: {
+  value: Board['sag']
+  select: (sag: Board['sag']) => void
+}) {
+  return (
+    <label className="tension">
+      Провисание
+      <select
+        aria-label="Провисание"
+        value={value}
+        onChange={(e) => select(e.target.value as Board['sag'])}
+      >
+        {keys(tension).map((k) => (
+          <option key={k} value={k}>
+            {tension[k]}
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }
 
@@ -105,6 +130,16 @@ export function SettingsModal({
               </button>
             ))}
           </div>
+          <h3>Нити на доске</h3>
+          <TensionMenu value={b.sag} select={(sag) => edit({ sag })} />
+          {b.wires.some((w) => w.sag) && (
+            <button
+              className="btn w-full"
+              onClick={() => edit({ wires: b.wires.map((w) => ({ ...w, sag: undefined })) })}
+            >
+              Применить ко всем нитям
+            </button>
+          )}
           <h3>Цвет булавок по умолчанию</h3>
           <Palette options={pinColors} value={b.pin} select={(pin) => edit({ pin })} />
         </div>

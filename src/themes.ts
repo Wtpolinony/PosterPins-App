@@ -81,3 +81,17 @@ export function rotate({ x, y }: Point, angle: number) {
   const a = (angle * Math.PI) / 180
   return { x: x * Math.cos(a) - y * Math.sin(a), y: x * Math.sin(a) + y * Math.cos(a) }
 }
+
+export const threadColors = {
+  red: pinColors.red,
+  white: pinColors.white,
+  yellow: pinColors.yellow,
+  blue: pinColors.blue,
+  green: pinColors.green,
+}
+export const tension = {
+  straight: 'Внатяг',
+  light: 'Лёгкое',
+  normal: 'Среднее',
+  deep: 'Сильное',
+}

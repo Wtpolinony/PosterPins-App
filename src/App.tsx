@@ -31,12 +31,12 @@ import {
   type Note,
 } from './db'
 import { BoardSwitcher, LayoutMenu, Popup } from './BoardSwitcher'
-import { Palette, SettingsModal } from './SettingsModal'
+import { Palette, SettingsModal, TensionMenu } from './SettingsModal'
 import { WishlistStack, AddFilm } from './WishlistStack'
 import { PosterCard } from './PosterCard'
 import { StickyNote } from './StickyNote'
 import { useStrings, type Tool } from './StringsLayer'
-import { clamp, W, H, N, noteColors, pinColors, type Point, type Pose } from './themes'
+import { clamp, W, H, N, noteColors, pinColors, threadColors, type Point, type Pose } from './themes'
 import './styles.css'
 
 function App() {
@@ -132,13 +132,6 @@ const tools = {
   pin: [Pin, 'Прикрепить булавку'],
   thread: [Spline, 'Протянуть нить'],
 } as const
-const threadColors = {
-  red: pinColors.red,
-  white: pinColors.white,
-  yellow: pinColors.yellow,
-  blue: pinColors.blue,
-  green: pinColors.green,
-}
 type DeskProps = { saved: boolean; data: Library; change: Change; undo?: () => void; redo?: () => void }
 function Desk({ saved, data, change, undo, redo }: DeskProps) {
   const b = data.boards.find((b) => b.id === data.active)!
@@ -507,6 +500,7 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
               ) : (
                 <>
                   <p>Соедините две булавки</p>
+                  <TensionMenu value={b.sag} select={(sag) => edit({ sag })} />
                   <Palette
                     options={threadColors}
                     value={b.thread}
