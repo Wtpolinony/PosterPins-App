@@ -16,6 +16,7 @@ export type MotionProps = {
   canMove: boolean
   raise: () => void
   move: (pt: Point) => void
+  preview?: (pt: Point | null) => void
   rotateTo?: (degrees: number) => void
   sync?: (pose: Pose) => void
   fresh?: boolean
@@ -36,6 +37,7 @@ export function Movable({
   camera,
   raise,
   move,
+  preview,
   rotateTo,
   tap,
   children,
@@ -100,8 +102,10 @@ export function Movable({
     const s = start.current
     if (!s?.drag) return
     const pt = camera.at(s.pt)
+    if (x.get() === s.x + pt.x && y.get() === s.y + pt.y) return
     x.set(s.x + pt.x)
     y.set(s.y + pt.y)
+    preview?.({ x: x.get(), y: y.get() })
   }
   useLayoutEffect(() => {
     if (!dragging) return
@@ -148,16 +152,20 @@ export function Movable({
     }
     if (canMove) {
       const point = { x: clamp(x.get(), -LIMIT, LIMIT), y: clamp(y.get(), -LIMIT, LIMIT) }
+      preview?.(null)
       move(point)
-      animate(x, point.x, spring)
-      animate(y, point.y, spring)
+      if (preview) resting()
+      else {
+        animate(x, point.x, spring)
+        animate(y, point.y, spring)
+      }
     }
   }
   return (
     <>
       <motion.div
         className={'movable ' + className}
-        style={{ x, y, rotate: angle, zIndex: z }}
+        style={{ x, y, rotate: angle, zIndex: dragging && preview ? 99999 : z }}
         initial={fresh ? { opacity: 0, scale: 0.32 } : false}
         animate={{ opacity: 1, scale: dragging && !sync ? 1.045 : 1 }}
         transition={spring}
@@ -170,12 +178,14 @@ export function Movable({
           if (start.current?.pointer === e.pointerId) {
             start.current = null
             setDragging(false)
+            preview?.(null)
             resting()
           }
         }}
         onPointerCancel={() => {
           start.current = null
           setDragging(false)
+          preview?.(null)
           resting()
         }}
       >

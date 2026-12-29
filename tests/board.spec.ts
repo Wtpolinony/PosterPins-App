@@ -390,7 +390,17 @@ test('свои фоны, зеркало, перенос и совместимо�
   await button(p, 'Настройки').click()
   await button(p, 'Данные').click()
   delete json.images[b.background]
-  for (const k of ['background', 'backgrounds', 'backgroundMode', 'shade', 'sag']) delete b[k]
+  delete json.theme
+  for (const k of [
+    'background',
+    'backgrounds',
+    'backgroundMode',
+    'shade',
+    'sag',
+    'tiltMode',
+    'gridColumns',
+  ])
+    delete b[k]
   await p.locator('input[accept*="json"]').setInputFiles({
     name: 'old.json',
     mimeType: 'application/json',
@@ -479,4 +489,99 @@ test('ручной поворот и восстановление разных �
   expect(await angleOf(card)).toBe(90)
   await handle.click()
   await expect.poll(() => angleOf(card)).toBe(0)
+})
+
+test('колонки и перестановка во всех сетках не меняют хаос', async ({ page: p }, info) => {
+  await p.setViewportSize({ width: 760, height: 910 })
+  await p.waitForTimeout(500)
+  const first = p.locator('.poster[aria-label="Интерстеллар"]')
+  const origin = await center(first)
+  const cards = p.locator('.poster')
+  for (const name of ['Сдвиг по горизонтали', 'Сдвиг по вертикали', 'Ровная сетка']) {
+    await chooseLayout(p, name)
+    const a = await center(cards.first()),
+      b = await center(cards.nth(1)),
+      c = await center(cards.nth(2))
+    expect(b.x - a.x).toBeGreaterThan(200)
+    expect(c.y - a.y).toBeGreaterThan(320)
+    if (name === 'Сдвиг по вертикали') {
+      expect(b.y - a.y).toBeGreaterThan(160)
+      await p.screenshot({ path: info.outputPath('columns.png') })
+    }
+    if (name === 'Сдвиг по горизонтали') expect(c.x - a.x).toBeGreaterThan(100)
+    const title = await cards.first().getAttribute('aria-label')
+    await drag(p, cards.first(), b.x - a.x, b.y - a.y)
+    await expect(cards.nth(1)).toHaveAttribute('aria-label', title!)
+    expect((await center(cards.nth(1))).x).toBeCloseTo(b.x, 0)
+    expect((await center(cards.first())).y).toBeCloseTo(a.y, 0)
+    await expect(p.locator('.grid-target')).toHaveCount(0)
+    await expect(p.locator('.wire')).toHaveCount(1)
+  }
+  await button(p, 'Отменить').click()
+  await expect(cards.first()).toHaveAttribute('aria-label', 'Интерстеллар')
+  await setLayoutOption(p, '3')
+  expect((await center(cards.nth(2))).y).toBeCloseTo((await center(cards.first())).y, 0)
+  await drag(p, cards.first(), (await center(cards.nth(2))).x - (await center(cards.first())).x, 0)
+  await expect(cards.nth(2)).toHaveAttribute('aria-label', 'Интерстеллар')
+  await expect(p.locator('.app')).toHaveAttribute('data-saved', 'true')
+  await p.reload()
+  await expect(cards.nth(2)).toHaveAttribute('aria-label', 'Интерстеллар')
+  expect((await center(cards.nth(2))).y).toBeCloseTo((await center(cards.first())).y, 0)
+  await chooseLayout(p, 'Хаос')
+  expect((await center(first)).x).toBeCloseTo(origin.x, 0)
+  expect((await center(first)).y).toBeCloseTo(origin.y, 0)
+})
+
+test('перестановка пальцем на узкой стене', async ({ browser }, info) => {
+  const p = await browser.newPage({
+    viewport: { width: 442, height: 784 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  await p.route('https://fonts.googleapis.com/**', (r) => r.abort())
+  await p.goto('/')
+  await chooseLayout(p, 'Сдвиг по вертикали')
+  const cards = p.locator('.poster')
+  const a = await center(cards.first()),
+    b = await center(cards.nth(1))
+  expect(b.x - a.x).toBeGreaterThan(180)
+  await p.screenshot({ path: info.outputPath('mobile-grid.png') })
+  const cd = await p.context().newCDPSession(p)
+  await cd.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [a] })
+  for (let i = 1; i <= 8; i++)
+    await cd.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: a.x + ((b.x - a.x) * i) / 8, y: a.y + ((b.y - a.y) * i) / 8 }],
+    })
+  await expect(p.locator('.grid-target')).toBeVisible()
+  await cd.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(cards.nth(1)).toHaveAttribute('aria-label', 'Интерстеллар')
+  await expect(p.locator('.back:not([inert])')).toHaveCount(0)
+  await p.close()
+})
+
+test('поворот пальцем и выравнивание касанием', async ({ browser }) => {
+  const p = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  await p.route('https://fonts.googleapis.com/**', (r) => r.abort())
+  await p.goto('/')
+  await setLayoutOption(p, 'manual')
+  const cd = await p.context().newCDPSession(p)
+  const handle = button(p, 'Повернуть · Интерстеллар')
+  const card = p.locator('.poster').first()
+  const a = await center(handle),
+    c = await center(card)
+  await cd.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [a] })
+  await cd.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ x: c.x + 92, y: c.y - 92 }],
+  })
+  await cd.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect.poll(() => angleOf(card)).toBe(45)
+  await handle.tap()
+  await expect.poll(() => angleOf(card)).toBe(0)
+  await p.close()
 })

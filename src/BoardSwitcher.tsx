@@ -292,7 +292,7 @@ export function LayoutMenu({ board, set }: { board: Board; set: (patch: Partial<
               </button>
             )
           })}
-          {layout === 'chaos' && (
+          {layout === 'chaos' ? (
             <label className="layout-option tension">
               Наклон
               <select
@@ -307,6 +307,23 @@ export function LayoutMenu({ board, set }: { board: Board; set: (patch: Partial<
                   <option key={k} value={k}>
                     {tilts[k]}
                   </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <label className="layout-option tension">
+              Колонки
+              <select
+                aria-label="Количество колонок"
+                value={board.gridColumns}
+                onChange={(e) => {
+                  set({ gridColumns: Number(e.target.value) })
+                  toggle(false)
+                }}
+              >
+                <option value="0">Авто</option>
+                {[2, 3, 4, 5, 6].map((n) => (
+                  <option key={n}>{n}</option>
                 ))}
               </select>
             </label>

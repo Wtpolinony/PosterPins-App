@@ -36,8 +36,9 @@ import { WishlistStack, AddFilm } from './WishlistStack'
 import { PosterCard } from './PosterCard'
 import { StickyNote } from './StickyNote'
 import { useStrings, type Tool } from './StringsLayer'
-import { clamp, W, H, N, noteColors, pinColors, threadColors, type Pose } from './themes'
+import { clamp, W, H, N, noteColors, pinColors, threadColors, type Pose, type Point } from './themes'
 import { useCamera, LIMIT, type Frame } from './useCamera'
+import { gridFor, previewIndex, type Insertion } from './grid'
 import './styles.css'
 
 function App() {
@@ -147,49 +148,43 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
   const [size, resize] = useState({ w: innerWidth, h: innerHeight - (innerWidth < 740 ? 110 : 76) })
 
   const [back, flipTo] = useState<string>()
+  const focusNew = useRef<string | null>(null)
   const [fresh, setFresh] = useState('')
   const [modal, open] = useState<'settings' | 'stickers' | 'film'>()
   const [tool, choose] = useState<Tool>('cursor')
   const [palette, pick] = useState(false)
   const small = size.w < 740
   const free = b.layout === 'chaos'
+  const grid = gridFor(b, size.w)
   const base = free
     ? small
       ? size.w / 660
       : Math.min(size.w / 1440, Math.max(0.66, size.h / 790))
-    : small
-      ? Math.min(1, size.w / (b.layout === 'rows' ? 738 : 642))
-      : 1
-  const camera = useCamera(b.id, b.layout, size, base, tool === 'hand')
+    : grid.scale
+  const camera = useCamera(b.id, b.layout, size, base, tool === 'hand', grid.center)
   const { viewport, world, zoom } = camera
   const scale = base * zoom
-  const pad = small ? 22 : 92
-  const offset = b.layout === 'rows' ? W / 2 : 0
-  const cols = Math.max(1, Math.floor((size.w / base - pad * 2 + 32 - offset) / (W + 32)))
-  const left = Math.max(pad, (size.w / base - (cols * (W + 32) - 32 + offset)) / 2)
-  // В сетках строим представление заново, не меняя сохранённые координаты.
+  const [insertion, showInsertion] = useState<Insertion | null>(null)
+  // Во время перетаскивания сдвигаем соседей, сохраняя исходные координаты «Хаоса».
   const poses: Pose[] = b.posters.map((p, i) => {
-    const col = i % cols,
-      row = Math.floor(i / cols)
-    return free
-      ? {
-          x: p.x,
-          y: p.y,
-          angle:
-            b.tiltMode === 'straight'
-              ? 0
-              : b.tiltMode === 'manual'
-                ? back === p.id
-                  ? 0
-                  : (p.manualAngle ?? p.angle)
-                : p.angle,
-        }
-      : {
-          x: left + col * (W + 32) + (row % 2) * offset,
-          y: 54 + row * (H + 36) + (b.layout === 'columns' && col % 2 ? H / 2 : 0),
-          angle: 0,
-        }
+    if (!free) return grid.cell(previewIndex(i, insertion))
+    const angle = b.tiltMode === 'manual' ? (p.manualAngle ?? p.angle) : p.angle
+    const straight = b.tiltMode === 'straight' || (b.tiltMode === 'manual' && back === p.id)
+    return { x: p.x, y: p.y, angle: straight ? 0 : angle }
   })
+  function preview(from: number, point: Point | null) {
+    if (!point) return showInsertion(null)
+    const to = grid.nearest(point)
+    showInsertion((prev) => (prev?.from === from && prev.to === to ? prev : { from, to }))
+  }
+  function reorder(from: number, point: Point) {
+    const to = grid.nearest(point)
+    if (from === to) return
+    const posters = [...b.posters]
+    const [moved] = posters.splice(from, 1)
+    posters.splice(to, 0, moved)
+    edit({ posters })
+  }
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([e]) =>
       resize({ w: e.contentRect.width, h: e.contentRect.height }),
@@ -277,17 +272,24 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
       boards: data.boards.map((v) => (v === b ? { ...b, posters: [...b.posters, next] } : v)),
       wishlist: data.wishlist.filter((v) => v !== p),
     })
-    if (!free) {
-      const i = b.posters.length,
-        row = Math.floor(i / cols),
-        col = i % cols
-      camera.draw({
-        x: left + col * (W + 32) + (row % 2) * offset + W / 2,
-        y: 54 + row * (H + 36) + (b.layout === 'columns' && col % 2 ? H / 2 : 0) + H / 2,
-        zoom,
-      })
-    }
+    if (!free) focusNew.current = next.id
   }
+  useLayoutEffect(() => {
+    if (!focusNew.current) return
+    const i = b.posters.findIndex((p) => p.id === focusNew.current)
+    focusNew.current = null
+    if (i < 0 || free) return
+    const { x, y } = grid.cell(i)
+    const view = camera.view.current
+    const unit = base * view.zoom
+    const availableHeight = size.h - (small ? 130 : 50)
+    const inView = Math.abs(y + H / 2 - view.y) + H / 2 <= availableHeight / unit / 2
+    camera.draw({
+      x: view.zoom <= 1 ? grid.center : x + W / 2,
+      y: inView ? view.y : y + H / 2 + (small ? 54 : 0) / unit,
+      zoom: view.zoom,
+    })
+  }, [b.posters])
   function remove(p: Poster, wish: boolean) {
     const remaining = {
       ...b,
@@ -405,8 +407,19 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
             : undefined
         }
       >
-        <div className={'viewport tool-' + tool} data-free={free} ref={viewport} {...camera.events}>
+        <div className={'viewport tool-' + tool} ref={viewport} {...camera.events}>
           <div className="world" ref={world}>
+            {!free && insertion && (
+              <div
+                className="grid-target"
+                style={{
+                  left: grid.cell(insertion.to).x,
+                  top: grid.cell(insertion.to).y,
+                  width: W,
+                  height: H,
+                }}
+              />
+            )}
             {b.posters.map((p, i) => (
               <PosterCard
                 key={p.id}
@@ -420,14 +433,15 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
                     ? (manualAngle) => poster(p, { manualAngle, z: nextZ })
                     : undefined
                 }
-                canMove={free && tool === 'cursor'}
+                canMove={tool === 'cursor'}
+                preview={free ? undefined : (point) => preview(i, point)}
                 scale={scale}
                 camera={camera}
                 fresh={fresh === p.id}
                 sync={(pose) => strings.sync(p.id, pose)}
-                move={(pt) => poster(p, pt)}
+                move={(pt) => (free ? poster(p, pt) : reorder(i, pt))}
                 raise={() => {
-                  if (p.z < nextZ - 1) poster(p, { z: nextZ })
+                  if (free && p.z < nextZ - 1) poster(p, { z: nextZ })
                 }}
                 back={back === p.id}
                 flip={() => flip(p, i)}

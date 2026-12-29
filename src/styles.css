@@ -1326,6 +1326,14 @@ main {
   }
 }
 
+.grid-target {
+  position: absolute;
+  pointer-events: none;
+  border: 4px dashed var(--accent);
+  border-radius: 6px;
+  background: #ffbe4326;
+  box-shadow: 0 0 0 2px #22160055;
+}
 .layout .popup {
   max-height: calc(100dvh - var(--header) - 24px);
   overflow-y: auto;

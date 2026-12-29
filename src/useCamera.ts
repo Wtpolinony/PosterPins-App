@@ -15,6 +15,7 @@ export function useCamera(
   size: Bounds,
   base: number,
   hand: boolean,
+  gridCenter: number,
 ) {
   const viewport = useRef<HTMLDivElement>(null),
     world = useRef<HTMLDivElement>(null)
@@ -22,11 +23,11 @@ export function useCamera(
   const small = size.w < 740
   const home: Frame = {
     zoom: 1,
-    x: layout === 'chaos' ? Math.min(size.w / base, small ? 660 : 1440) / 2 : size.w / base / 2,
+    x: layout === 'chaos' ? Math.min(size.w / base, small ? 660 : 1440) / 2 : gridCenter,
     y: layout === 'chaos' ? Math.min(size.h / base, small ? 1240 : 790) / 2 : size.h / base / 2,
   }
   const view = useRef<Frame>(home)
-  const key = 'view:' + id + ':' + layout
+  const key = 'view:' + id + ':' + layout + (layout === 'chaos' ? '' : ':' + gridCenter)
   const modified = useRef(false)
   const timer = useRef<number>(0)
   const metrics = useRef({ size, base })
@@ -168,34 +169,18 @@ export function useCamera(
     if (e.pointerType === 'mouse') points.clear()
     if (points.size >= 2) return
     points.set(e.pointerId, { x: e.clientX, y: e.clientY })
-    const gridTouch =
-      layout !== 'chaos' &&
-      e.pointerType === 'touch' &&
-      node.closest('.poster') &&
-      !node.closest('button,input,select,.editor')
     if (points.size === 2 || hand || e.button === 1 || !node.closest('.movable,.wire,.rotate-handle')) {
       panning.current = true
       for (const id of points.keys()) e.currentTarget.setPointerCapture(id)
       e.stopPropagation()
-    } else if (!gridTouch && node.closest('.editor,input,button:not(.pin)')) points.delete(e.pointerId)
+    } else if (node.closest('.editor,input,button:not(.pin)')) points.delete(e.pointerId)
   }
   function move(e: Pointer) {
     const points = touches.current,
       prev = points.get(e.pointerId)
     if (!prev) return
     const next = { x: e.clientX, y: e.clientY }
-    if (!panning.current) {
-      if (
-        layout === 'chaos' ||
-        e.pointerType !== 'touch' ||
-        !(e.target as Element).closest('.poster') ||
-        (e.target as Element).closest('.pin') ||
-        Math.hypot(next.x - prev.x, next.y - prev.y) < 5
-      )
-        return
-      e.currentTarget.setPointerCapture(e.pointerId)
-      panning.current = true
-    }
+    if (!panning.current) return
     e.stopPropagation()
     const second = Array.from(points.entries()).find(([id]) => id !== e.pointerId)?.[1]
     if (second) {
