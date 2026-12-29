@@ -173,7 +173,7 @@ export function useCamera(
       e.pointerType === 'touch' &&
       node.closest('.poster') &&
       !node.closest('button,input,select,.editor')
-    if (points.size === 2 || hand || e.button === 1 || !node.closest('.movable,.wire')) {
+    if (points.size === 2 || hand || e.button === 1 || !node.closest('.movable,.wire,.rotate-handle')) {
       panning.current = true
       for (const id of points.keys()) e.currentTarget.setPointerCapture(id)
       e.stopPropagation()

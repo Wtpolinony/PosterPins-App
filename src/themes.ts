@@ -26,6 +26,7 @@ export const fields = {
   views: 'Количество просмотров',
   rating: 'Оценка',
 }
+export const tilts = { random: 'Случайный', manual: 'Вручную', straight: 'Без наклона' }
 export const layouts = {
   chaos: 'Хаос',
   grid: 'Ровная сетка',

@@ -9,6 +9,7 @@ import {
   ratings,
   fields,
   layouts,
+  tilts,
   noteColors,
   pinColors,
   type Point,
@@ -53,6 +54,7 @@ const item = {
 }
 const poster = z.object({
   ...item,
+  manualAngle: z.number().min(-180).max(180).optional(),
   title: z.string(),
   image: key,
   pins: z.array(pin),
@@ -73,6 +75,7 @@ const board = z.object({
   backgroundMode: z.enum(['cover', 'tile']).default('cover'),
   shade: z.number().min(0).max(85).default(20),
   layout: z.enum(keys(layouts)),
+  tiltMode: z.enum(keys(tilts)).default('random'),
   paper: z.enum(keys(papers)),
   format: z.enum(keys(ratings)),
   visible: z.record(z.enum(keys(fields)), z.boolean()),
@@ -127,6 +130,7 @@ export function newBoard(name: string): Board {
     backgroundMode: 'cover',
     shade: 20,
     layout: 'chaos',
+    tiltMode: 'random',
     paper: 'ruled',
     format: 'half',
     pin: 'red',

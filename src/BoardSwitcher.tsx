@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, Copy, Layers, PenLine, Plus, Trash2, X } from 'lucide-react'
 import { newBoard, uid, type Board, type Library, type Change } from './db'
-import { keys, layouts } from './themes'
+import { keys, layouts, tilts } from './themes'
 import { Shuffle, Grid2x2, BrickWall, Columns3 } from 'lucide-react'
 
 export function Modal({
@@ -256,14 +256,9 @@ export function BoardSwitcher({ data, b, change }: Props) {
   )
 }
 const icons = { chaos: Shuffle, grid: Grid2x2, rows: BrickWall, columns: Columns3 }
-export function LayoutMenu({
-  layout,
-  set,
-}: {
-  layout: Board['layout']
-  set: (l: Board['layout']) => void
-}) {
+export function LayoutMenu({ board, set }: { board: Board; set: (patch: Partial<Board>) => void }) {
   const [open, toggle] = useState(false),
+    { layout } = board,
     Icon = icons[layout]
   return (
     <div className="relative layout">
@@ -288,7 +283,7 @@ export function LayoutMenu({
                 key={l}
                 aria-pressed={layout === l}
                 onClick={() => {
-                  set(l)
+                  set({ layout: l })
                   toggle(false)
                 }}
               >
@@ -297,6 +292,25 @@ export function LayoutMenu({
               </button>
             )
           })}
+          {layout === 'chaos' && (
+            <label className="layout-option tension">
+              Наклон
+              <select
+                aria-label="Наклон постеров"
+                value={board.tiltMode}
+                onChange={(e) => {
+                  set({ tiltMode: e.target.value as Board['tiltMode'] })
+                  toggle(false)
+                }}
+              >
+                {keys(tilts).map((k) => (
+                  <option key={k} value={k}>
+                    {tilts[k]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </Popup>
       )}
     </div>

@@ -1326,51 +1326,53 @@ main {
   }
 }
 
-.viewport[data-free='false'] .poster {
-  touch-action: none;
-  cursor: pointer;
+.layout .popup {
+  max-height: calc(100dvh - var(--header) - 24px);
+  overflow-y: auto;
 }
-.tape {
+.layout-option {
+  border-top: 1px solid var(--edge);
+  padding: 10px 8px 4px;
+  margin-top: 5px;
+}
+.rotation-layer {
   position: absolute;
-  z-index: 1;
-  top: -15px;
-  left: 77px;
-  width: 106px;
-  height: 29px;
-  opacity: 0.82;
-  transform: rotate(-8deg);
+  top: 0;
+  left: 0;
   pointer-events: none;
-  background:
-    linear-gradient(180deg, #eee0be88, #e4d7ba77 52%, #fff5cd9e 53%, #e0c29070),
-    repeating-linear-gradient(15deg, #c3b29485 0 1px, #e6ce9d70 1px 2px);
-  clip-path: polygon(
-    0 1%,
-    100% 0,
-    98% 9%,
-    100% 18%,
-    98% 27%,
-    99% 38%,
-    97% 47%,
-    99% 52%,
-    97% 69%,
-    99% 77%,
-    97.5% 88%,
-    99% 99%,
-    0 100%,
-    2% 91%,
-    1% 83%,
-    3% 70%,
-    1% 55%,
-    3% 42%,
-    1% 29%,
-    3% 16%
-  );
+  z-index: 100001;
 }
-.tape.tilted {
-  left: 157px;
-  top: -4px;
-  transform: rotate(22deg);
-  width: 103px;
+.rotate-handle {
+  pointer-events: auto;
+}
+.rotate-handle,
+.rotate-handle:hover:enabled {
+  position: absolute;
+  top: -30px;
+  left: 50%;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #24201a;
+  box-shadow: 0 2px 6px #0006;
+  cursor: grab;
+  touch-action: none;
+}
+.rotate-handle:active {
+  cursor: grabbing;
+}
+.rotate-handle span {
+  position: absolute;
+  left: 110%;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 13px;
+  background: var(--panel);
+  color: var(--text);
+  pointer-events: none;
 }
 @media (min-width: 740px) and (max-width: 1020px) {
   .tools {

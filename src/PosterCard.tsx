@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent } from 'react'
-import { motion, useMotionValue, animate } from 'framer-motion'
-import { ArrowLeft, Bookmark, Minus, Plus, Star, Trash2 } from 'lucide-react'
+import { motion, useMotionValue, animate, type MotionValue } from 'framer-motion'
+import { ArrowLeft, Bookmark, Minus, Plus, RotateCw, Star, Trash2 } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { Confirm } from './BoardSwitcher'
 import { RichTextEditor } from './RichTextEditor'
@@ -16,6 +16,7 @@ export type MotionProps = {
   canMove: boolean
   raise: () => void
   move: (pt: Point) => void
+  rotateTo?: (degrees: number) => void
   sync?: (pose: Pose) => void
   fresh?: boolean
 }
@@ -35,6 +36,7 @@ export function Movable({
   camera,
   raise,
   move,
+  rotateTo,
   tap,
   children,
   sync,
@@ -152,35 +154,125 @@ export function Movable({
     }
   }
   return (
-    <motion.div
-      className={'movable ' + className}
-      style={{ x, y, rotate: angle, zIndex: z }}
-      initial={fresh ? { opacity: 0, scale: 0.32 } : false}
-      animate={{ opacity: 1, scale: dragging && !sync ? 1.045 : 1 }}
-      transition={spring}
-      data-drag={dragging}
-      aria-label={label}
-      onPointerDown={down}
-      onPointerMove={drag}
-      onPointerUp={up}
-      onLostPointerCapture={(e) => {
-        if (start.current?.pointer === e.pointerId) {
+    <>
+      <motion.div
+        className={'movable ' + className}
+        style={{ x, y, rotate: angle, zIndex: z }}
+        initial={fresh ? { opacity: 0, scale: 0.32 } : false}
+        animate={{ opacity: 1, scale: dragging && !sync ? 1.045 : 1 }}
+        transition={spring}
+        data-drag={dragging}
+        aria-label={label}
+        onPointerDown={down}
+        onPointerMove={drag}
+        onPointerUp={up}
+        onLostPointerCapture={(e) => {
+          if (start.current?.pointer === e.pointerId) {
+            start.current = null
+            setDragging(false)
+            resting()
+          }
+        }}
+        onPointerCancel={() => {
           start.current = null
           setDragging(false)
           resting()
-        }
-      }}
-      onPointerCancel={() => {
-        start.current = null
-        setDragging(false)
-        resting()
-      }}
-    >
-      {children}
-    </motion.div>
+        }}
+      >
+        {children}
+      </motion.div>
+      {rotateTo && (
+        <motion.div className="rotation-layer" style={{ x, y, rotate: angle, width: W, height: H }}>
+          <RotationHandle label={label} angle={angle} scale={scale} save={rotateTo} />
+        </motion.div>
+      )}
+    </>
   )
 }
 const spring = { type: 'spring' as const, stiffness: 300, damping: 29, mass: 0.8 }
+
+function RotationHandle({
+  label,
+  angle,
+  scale,
+  save,
+}: {
+  label: string
+  angle: MotionValue<number>
+  scale: number
+  save: (degrees: number) => void
+}) {
+  const turn = useRef<{
+    id: number
+    center: Point
+    start: Point
+    initial: number
+    moved: boolean
+  } | null>(null)
+  const [degrees, display] = useState<number>()
+  function bearing(pt: Point, center: Point) {
+    return (Math.atan2(pt.y - center.y, pt.x - center.x) * 180) / Math.PI
+  }
+  function cancel() {
+    if (!turn.current) return
+    animate(angle, turn.current.initial, spring)
+    turn.current = null
+    display(undefined)
+  }
+  function finish(value: number) {
+    turn.current = null
+    display(undefined)
+    angle.jump(value)
+    save(value)
+  }
+  return (
+    <button
+      className="rotate-handle"
+      aria-label={'Повернуть · ' + label}
+      title="Тяните для поворота, нажмите для выравнивания"
+      style={{ transform: 'translate(-50%, -50%) scale(' + clamp(1 / scale, 0.65, 2) + ')' }}
+      onPointerDown={(e) => {
+        if (!e.isPrimary || e.button !== 0) return
+        e.stopPropagation()
+        const rect = e.currentTarget.parentElement!.getBoundingClientRect()
+        const center = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+        const start = { x: e.clientX, y: e.clientY }
+        e.currentTarget.setPointerCapture(e.pointerId)
+        angle.stop()
+        turn.current = { id: e.pointerId, center, start, initial: angle.get(), moved: false }
+        display(Math.round(angle.get()))
+      }}
+      onPointerMove={(e) => {
+        const t = turn.current
+        if (!t || t.id !== e.pointerId) return
+        if (!t.moved && Math.hypot(e.clientX - t.start.x, e.clientY - t.start.y) < 4) return
+        t.moved = true
+        const next =
+          t.initial + bearing({ x: e.clientX, y: e.clientY }, t.center) - bearing(t.start, t.center)
+        const value = ((Math.round(next) + 540) % 360) - 180
+        angle.set(value)
+        display(value)
+      }}
+      onPointerUp={(e) => {
+        if (turn.current?.id === e.pointerId) finish(turn.current.moved ? angle.get() : 0)
+      }}
+      onLostPointerCapture={cancel}
+      onPointerCancel={cancel}
+      onClick={(e) => {
+        if (e.detail === 0) finish(0)
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+        e.preventDefault()
+        const delta = (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 10 : 1)
+        finish(((Math.round(angle.get()) + delta + 540) % 360) - 180)
+      }}
+    >
+      <RotateCw size={17} />
+      {degrees !== undefined && <span>{degrees}°</span>}
+    </button>
+  )
+}
 
 function Rating({
   value,
@@ -270,9 +362,6 @@ export function PosterCard({
           transition={{ type: 'spring', stiffness: 160, damping: 22 }}
         >
           <div className="face front" inert={back} aria-hidden={back}>
-            {!p.pins.length && b.layout === 'chaos' && (
-              <i className={'tape ' + (p.angle < 0 ? 'tilted' : '')} />
-            )}
             <img src={src} alt={p.title} draggable={false} />
             <button className="flip-key" aria-label={'Перевернуть · ' + p.title} onClick={flip} />
             {children}

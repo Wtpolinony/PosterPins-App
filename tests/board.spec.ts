@@ -98,6 +98,7 @@ test('трекер, оборот и вишлист', async ({ page: p }) => {
   await expect(p.locator('.poster')).toHaveCount(3)
   await button(p, 'Вишлист · 3').click()
   await button(p, 'Повесить на стену').click()
+  await expect(p.locator('.tape')).toHaveCount(0)
   await expect(p.locator('.poster')).toHaveCount(4)
   await expect(p.locator('.app')).toHaveAttribute('data-saved', 'true')
   await p.reload()
@@ -390,13 +391,11 @@ test('свои фоны, зеркало, перенос и совместимо�
   await button(p, 'Данные').click()
   delete json.images[b.background]
   for (const k of ['background', 'backgrounds', 'backgroundMode', 'shade', 'sag']) delete b[k]
-  await p
-    .locator('input[accept*="json"]')
-    .setInputFiles({
-      name: 'old.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(json)),
-    })
+  await p.locator('input[accept*="json"]').setInputFiles({
+    name: 'old.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(json)),
+  })
   await button(p, 'Восстановить').click()
   await expect(p.locator('main.loft')).toHaveCount(1)
   await expect(p.locator('.wire .hit')).toHaveAttribute('d', / Q /)
@@ -419,4 +418,65 @@ test('фактуры и перемещение стены', async ({ page: p }, 
     await p.screenshot({ path: info.outputPath(k + '.png') })
     await button(p, 'Настройки').click()
   }
+})
+
+test('тема интерфейса сохраняется отдельно от стены', async ({ page: p }, info) => {
+  const wall = await p.locator('main').getAttribute('class')
+  await button(p, 'Настройки').click()
+  await button(p, 'Светлая').click()
+  await expect(p.locator('html')).toHaveAttribute('data-theme', 'light')
+  await expect(button(p, 'Тёмная')).toHaveCSS('color', 'rgb(39, 37, 34)')
+  await p.screenshot({ path: info.outputPath('light-settings.png') })
+  await p.keyboard.press('Escape')
+  await expect(p.locator('.app')).toHaveAttribute('data-saved', 'true')
+  await p.reload()
+  await expect(p.locator('html')).toHaveAttribute('data-theme', 'light')
+  await expect(p.locator('main')).toHaveAttribute('class', wall!)
+  await p.evaluate(() => document.fonts.ready)
+  await p.screenshot({ path: info.outputPath('light.png') })
+  await button(p, 'Настройки').click()
+  await button(p, 'Тёмная').click()
+  await expect(p.locator('html')).toHaveAttribute('data-theme', 'dark')
+})
+async function chooseLayout(p: Page, name: string) {
+  await p.locator('.layout-btn').click()
+  await p.locator('.layout .popup').getByText(name, { exact: true }).click()
+  await p.waitForTimeout(720)
+}
+async function setLayoutOption(p: Page, value: string) {
+  await p.locator('.layout-btn').click()
+  await p.locator('.layout select').selectOption(value)
+  await p.waitForTimeout(720)
+}
+async function angleOf(card: Locator) {
+  return card.evaluate((el) => {
+    const m = new DOMMatrix(getComputedStyle(el).transform)
+    return Math.round((Math.atan2(m.b, m.a) * 180) / Math.PI)
+  })
+}
+test('ручной поворот и восстановление разных наклонов', async ({ page: p }, info) => {
+  const card = p.locator('.poster').first()
+  const original = await angleOf(card)
+  const wire = p.locator('.wire path').first()
+  const old = await wire.getAttribute('d')
+  await setLayoutOption(p, 'manual')
+  const handle = button(p, 'Повернуть · Интерстеллар')
+  const start = await center(handle),
+    c = await center(card)
+  await drag(p, handle, c.x + 225 - start.x, c.y - start.y)
+  expect(await angleOf(card)).toBe(90)
+  expect(await wire.getAttribute('d')).not.toBe(old)
+  await p.screenshot({ path: info.outputPath('manual.png') })
+  await expect(p.locator('.app')).toHaveAttribute('data-saved', 'true')
+  await p.reload()
+  await expect(handle).toBeVisible()
+  expect(await angleOf(card)).toBe(90)
+  await setLayoutOption(p, 'straight')
+  for (const item of await p.locator('.poster').all()) expect(await angleOf(item)).toBe(0)
+  await setLayoutOption(p, 'random')
+  expect(await angleOf(card)).toBe(original)
+  await setLayoutOption(p, 'manual')
+  expect(await angleOf(card)).toBe(90)
+  await handle.click()
+  await expect.poll(() => angleOf(card)).toBe(0)
 })

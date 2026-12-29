@@ -172,7 +172,18 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
     const col = i % cols,
       row = Math.floor(i / cols)
     return free
-      ? { x: p.x, y: p.y, angle: p.angle }
+      ? {
+          x: p.x,
+          y: p.y,
+          angle:
+            b.tiltMode === 'straight'
+              ? 0
+              : b.tiltMode === 'manual'
+                ? back === p.id
+                  ? 0
+                  : (p.manualAngle ?? p.angle)
+                : p.angle,
+        }
       : {
           x: left + col * (W + 32) + (row % 2) * offset,
           y: 54 + row * (H + 36) + (b.layout === 'columns' && col % 2 ? H / 2 : 0),
@@ -215,7 +226,14 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
   }
   function fit() {
     const boxes = [
-      ...poses.map((p) => ({ ...p, w: W, h: H })),
+      ...poses.map((p) => {
+        const radians = (p.angle * Math.PI) / 180
+        const c = Math.abs(Math.cos(radians)),
+          s = Math.abs(Math.sin(radians))
+        const w = W * c + H * s,
+          h = H * c + W * s
+        return { x: p.x + (W - w) / 2, y: p.y + (H - h) / 2, w, h }
+      }),
       ...b.notes.map((n) => ({ ...n, w: N, h: N })),
     ]
     if (!boxes.length) {
@@ -334,11 +352,11 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
         <div className="separator" />
         <BoardSwitcher b={b} data={data} change={change} />
         <LayoutMenu
-          layout={b.layout}
-          set={(layout) => {
+          board={b}
+          set={(patch) => {
             closeBack()
             selectTool('cursor')
-            edit({ layout })
+            edit(patch)
           }}
         />
         <div className="separator" />
@@ -397,6 +415,11 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
                 src={data.images[p.image]}
                 pose={poses[i]}
                 z={p.z}
+                rotateTo={
+                  free && b.tiltMode === 'manual' && tool === 'cursor' && back !== p.id
+                    ? (manualAngle) => poster(p, { manualAngle, z: nextZ })
+                    : undefined
+                }
                 canMove={free && tool === 'cursor'}
                 scale={scale}
                 camera={camera}
