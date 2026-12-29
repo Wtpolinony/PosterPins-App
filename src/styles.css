@@ -528,16 +528,6 @@ header {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' width='180' height='180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath d='M0 0h180v180H0z' filter='url(%23n)'/%3E%3C/svg%3E");
   mix-blend-mode: overlay;
 }
-.loft {
-  background: radial-gradient(ellipse at 48% 36%, #444342 0%, #343332 44%, #202021 90%, #19191a);
-  --noise: 0.46;
-}
-.loft:before,
-.cork:before {
-  opacity: 0.41;
-  background-image: url("data:image/svg+xml,%3Csvg width='560' height='560' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.014' numOctaves='7' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath d='M0 0h560v560H0z' filter='url(%23n)'/%3E%3C/svg%3E");
-  mix-blend-mode: overlay;
-}
 .cinema {
   background:
     radial-gradient(ellipse at bottom, #d73a3138, transparent 58%),
@@ -546,24 +536,116 @@ header {
 .cinema:before {
   background: repeating-linear-gradient(90deg, transparent 0, #17010342 35px, transparent 64px);
 }
-.cork {
-  background: radial-gradient(ellipse at 50% 40%, #d89b64, #875236);
-  --noise: 0.92;
+.loft {
+  --finish: url('./walls/loft.webp');
+  --size: 1130px;
+  --tone: 0.47;
 }
-.cork:before {
-  filter: contrast(4);
-  opacity: 0.7;
-  background-size: 81px;
+.cork {
+  --finish: url('./walls/cork.webp');
+  --size: 1200px;
+  --tone: 0.05;
 }
 .retro {
-  background: #cea775
-    url("data:image/svg+xml,%3Csvg width='72' height='108' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%237b432a' stroke-width='5'%3E%3Cpath d='M36-1L70 54 36 109 2 54zM36 17L58 54 36 91 14 54z'/%3E%3Cpath stroke='%23ae6435' stroke-width='11' d='M0 0l17 0L0 28M72 0L55 0l17 28M0 80l17 28H0m72-28l-17 28h17M36 39v30'/%3E%3C/g%3E%3C/svg%3E");
-  --noise: 0.7;
+  --finish: url('./walls/retro.webp');
+  --size: 520px;
+  --tone: 0.06;
 }
 .brick {
-  background: #131313
-    url("data:image/svg+xml,%3Csvg width='184' height='86' xmlns='http://www.w3.org/2000/svg'%3E%3Cdefs%3E%3ClinearGradient id='b' x2='0' y2='1'%3E%3Cstop stop-color='%23454242'/%3E%3Cstop offset='.07' stop-color='%23353333'/%3E%3Cstop offset='1' stop-color='%23242222'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='url(%23b)'%3E%3Crect x='1' y='3' width='181' height='40' rx='4'/%3E%3Crect x='-91' y='46' width='181' height='40' rx='4'/%3E%3Crect x='93' y='46' width='181' height='40' rx='4'/%3E%3C/g%3E%3C/svg%3E");
-  --noise: 0.5;
+  --finish: url('./walls/brick.webp');
+  --size: 630px;
+  --tone: 0.21;
+}
+:is(.loft, .cork, .brick, .retro) {
+  background-image:
+    radial-gradient(ellipse at 48% 35%, transparent 15%, #100c0966 110%),
+    linear-gradient(rgb(0 0 0 / var(--tone)), rgb(0 0 0 / var(--tone))), var(--finish);
+  background-size:
+    cover,
+    cover,
+    calc(var(--size) * max(0.08, var(--wall-scale, 1))) auto;
+  background-position:
+    center,
+    center,
+    var(--wall-x, 0px) var(--wall-y, 0px);
+  --noise: 0;
+}
+/* Второй слой бетона смещён, чтобы замаскировать повторение одинаковых пор. */
+.loft::before {
+  background-image: var(--finish);
+  background-size: calc(768px * max(0.08, var(--wall-scale, 1))) auto;
+  background-position: calc(var(--wall-x, 0px) - 155px * var(--wall-scale, 1))
+    calc(var(--wall-y, 0px) - 182px * var(--wall-scale, 1));
+  mix-blend-mode: soft-light;
+  opacity: 0.75;
+}
+.sample .texture {
+  --wall-scale: 0.48;
+}
+.sample .texture.cork,
+.sample .texture.loft {
+  --wall-scale: 0.85;
+}
+.custom-wall {
+  --noise: 0;
+}
+.custom-wall.cover {
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+.custom-wall.tile {
+  background-size:
+    cover,
+    calc(700px * max(0.08, var(--wall-scale, 1))) auto;
+  background-position:
+    center,
+    var(--wall-x, 0px) var(--wall-y, 0px);
+}
+.personal-walls {
+  display: grid;
+  gap: 12px;
+}
+.personal-walls > label.btn:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+}
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 150px;
+  overflow: auto;
+}
+.gallery .texture {
+  background-size: cover;
+  background-position: center;
+  margin: 0;
+}
+.wall-style,
+.shade {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.wall-style button:not(.icon) {
+  flex: 1;
+  background-color: #ffffff12;
+  border-radius: 8px;
+  min-height: 36px;
+}
+.wall-style button[aria-pressed='true']:not(.icon) {
+  background: var(--accent);
+}
+.shade input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+.shade span {
+  font-variant-numeric: tabular-nums;
+  width: 35px;
+  text-align: right;
 }
 .neon {
   background:
@@ -1023,14 +1105,16 @@ main {
   position: absolute;
   inset: 0;
   overflow: clip;
-  touch-action:none;
+  touch-action: none;
   overscroll-behavior: none;
   scrollbar-width: none;
   user-select: none;
   isolation: isolate;
 }
 .world {
-  width:100%;height:100%;will-change:transform;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
   position: absolute;
   left: 0;
   top: 0;
@@ -1270,9 +1354,35 @@ main {
     opacity: 1;
   }
 }
-.wire-menu{position:fixed;z-index:51;display:grid;gap:12px;padding:14px;width:250px;max-height:calc(100dvh - 16px);overflow:auto}
-.tension{display:flex;align-items:center;justify-content:space-between;font-size:13px;gap:10px}
-.tension select{border-radius:7px;background:#39393b;padding:7px 5px}
-.tool-colors .tension{margin:12px 0}
-.wire-menu .palette,.tool-colors .palette{justify-content:space-between}
-.strings .hit{touch-action:none}
+.wire-menu {
+  position: fixed;
+  z-index: 51;
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  width: 250px;
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+}
+.tension {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  gap: 10px;
+}
+.tension select {
+  border-radius: 7px;
+  background: #39393b;
+  padding: 7px 5px;
+}
+.tool-colors .tension {
+  margin: 12px 0;
+}
+.wire-menu .palette,
+.tool-colors .palette {
+  justify-content: space-between;
+}
+.strings .hit {
+  touch-action: none;
+}

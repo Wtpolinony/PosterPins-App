@@ -26,7 +26,10 @@ export default defineConfig({
           type: 'image/png',
         })),
       },
-      workbox: { globPatterns: ['**/*.{html,js,css,woff2,svg,png,json}'], cleanupOutdatedCaches: true },
+      workbox: {
+        globPatterns: ['**/*.{html,js,css,woff2,svg,png,webp,json}'],
+        cleanupOutdatedCaches: true,
+      },
     }),
   ],
   build: {

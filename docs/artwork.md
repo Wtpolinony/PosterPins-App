@@ -10,3 +10,15 @@ UPPER RIGHT: Dune. Awe inspiring luminous burnished golden tangerine and saturat
 LOWER LEFT: The Grand Budapest Hotel. Beautiful dead symmetrical iconic whimsical Wes Anderson pastel pink grand hotel ornate alpine facade with many windows dominating middle and bottom, cable car, snowy mountains behind, soft light pink and peach sky. Large deep raspberry red ornate vintage letterpress title "THE GRAND BUDAPEST HOTEL" stacked near top in elegant serif lettering. Intricate realistic miniature detail. 
 LOWER RIGHT: Drive (2011) neo-noir. Stunning photograph of Ryan Gosling driver from the film in shiny silver satin scorpion jacket, waist up from behind, head turned to see his handsome brooding profile looking down to the left, against midnight teal and ultramarine neon city skyline with bokeh at night, cyan rim lights and hot pink reflections. Dramatic light and dark. Huge vivid hot pink slanted textured brush script word "Drive" diagonally across lower middle, thin magenta line of small type underneath. Moody, cool and stylish.
 Make the print a clean flat rectangular 2 by 2 texture sheet with absolute precision in alignment.
+
+## Текстуры доски
+
+Для пробки и бетона использованы приложенные пользователем фотографии. Варианты для повторения сохранены в `src/walls/cork.webp` и `src/walls/loft.webp`. Для кирпича и обоев использован встроенный ImageGen с референсами пользователя. Файлы упакованы в WebP.
+
+### src/walls/brick.webp
+
+Create a new, photographically realistic seamless repeating tile texture of a warm red-orange reclaimed clay brick wall with pale warm gray mortar, based on the colors and surface detail of the reference. Regular horizontal running bond, alternate rows offset by half a brick. 4 full bricks wide and 12 brick rows tall. Handmade weathered edges, varied earthy terracotta and rusty browns. Naturally irregular surfaces, pores and recessed real grout with subtle ambient occlusion. Square orthographic straight-on full-bleed PBR diffuse albedo tile for an infinite canvas app. Uniform soft flat light across the whole surface. Edges must line up for seamless tiling on both axes. No lighting gradient, no vignette, no perspective, no shadows from objects, no text, no watermarks, no UI, no margins or frame.
+
+### src/walls/retro.webp
+
+Create a new seamless vintage patterned wallpaper texture. Use only the FIRST LEFT wallpaper in the reference screenshot as inspiration. Very authentic 1970s Soviet floral damask, warm faded honey beige, muted olive-gold and soft champagne, intricate printed ink and fine stipple on textured paper, subtle warm aged appearance. Stylized antique vertical symmetrical palmettes with delicate acanthus leaves framed by ornate arabesque ogee lattice. Four full vertical repeats across and three repeats vertically. One single flat texture, no other patterns. Square orthographic straight-on full-bleed PBR diffuse albedo tile for an infinite canvas app. Uniform soft flat light across the whole surface. Edges must line up for seamless tiling on both axes. No lighting gradient, no vignette, no perspective, no shadows from objects, no text, no watermarks, no UI, no margins or frame.

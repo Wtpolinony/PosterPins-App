@@ -68,6 +68,10 @@ const board = z.object({
   name: z.string().trim().min(1),
   parent: key.nullable(),
   wall: z.enum(keys(walls)),
+  backgrounds: z.array(key).default([]),
+  background: key.optional(),
+  backgroundMode: z.enum(['cover', 'tile']).default('cover'),
+  shade: z.number().min(0).max(85).default(20),
   layout: z.enum(keys(layouts)),
   paper: z.enum(keys(papers)),
   format: z.enum(keys(ratings)),
@@ -118,6 +122,9 @@ export function newBoard(name: string): Board {
     notes: [],
     wires: [],
     wall: 'loft',
+    backgrounds: [],
+    backgroundMode: 'cover',
+    shade: 20,
     layout: 'chaos',
     paper: 'ruled',
     format: 'half',
@@ -221,6 +228,9 @@ export function validate(data: unknown) {
   check(lib.boards.some((b) => b.id === lib.active))
   for (const b of lib.boards) {
     check(!b.parent || lib.boards.some((p) => p.id === b.parent && !p.parent))
+    check(new Set(b.backgrounds).size === b.backgrounds.length)
+    check(!b.background || b.backgrounds.includes(b.background))
+    for (const id of b.backgrounds) check(Object.hasOwn(lib.images, id))
     const pins = b.posters.flatMap((p) => p.pins)
     unique([...b.notes, ...b.posters])
     unique(pins)
@@ -246,6 +256,7 @@ export async function load() {
 }
 export function compactLibrary(lib: Library) {
   const used = new Set([...lib.wishlist, ...lib.boards.flatMap((b) => b.posters)].map((p) => p.image))
+  for (const b of lib.boards) for (const id of b.backgrounds) used.add(id)
   if (Object.keys(lib.images).every((k) => used.has(k))) return lib
   return {
     ...lib,
@@ -265,7 +276,7 @@ export async function save({ images, ...meta }: Library) {
   })
   lastImages = images
 }
-export async function compress(input: File | string) {
+export async function compress(input: File | string, background = false) {
   if (typeof input === 'string' && !/^https?:\/\//i.test(input))
     throw new Error('Нужна прямая ссылка HTTP или HTTPS')
   const blob =
@@ -285,10 +296,14 @@ export async function compress(input: File | string) {
     if (!img.naturalWidth || img.naturalHeight / img.naturalWidth > 12)
       throw new Error('Неподходящий размер')
     const canvas = document.createElement('canvas')
-    canvas.width = Math.min(img.naturalWidth, 600)
-    canvas.height = Math.max(1, Math.round((canvas.width * img.naturalHeight) / img.naturalWidth))
+    // Для фона важна чёткость на всём экране. Ограничиваем длинную сторону вместо ширины обложки.
+    const ratio = background
+      ? Math.min(1, 2560 / Math.max(img.naturalWidth, img.naturalHeight))
+      : Math.min(1, 600 / img.naturalWidth)
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * ratio))
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * ratio))
     canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height)
-    const webp = canvas.toDataURL('image/webp', 0.8)
+    const webp = canvas.toDataURL('image/webp', background ? 0.88 : 0.8)
     return webp.startsWith('data:image/webp;') ? webp : canvas.toDataURL('image/jpeg', 0.8)
   } finally {
     URL.revokeObjectURL(url)

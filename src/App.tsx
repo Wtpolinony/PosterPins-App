@@ -241,6 +241,7 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
     }
     const next = place(p, b, center(W, H))
     setFresh(next.id)
+    oldZoom.current = undefined
     flipTo(undefined)
     choose('cursor')
     pick(false)
@@ -307,7 +308,7 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
     selectTool('cursor')
   }
   function magnify(step: number) {
-    const z = zoom <= 0.1 ? zoom * (step < 0 ? 0.65 : 1.55) : Math.round((zoom + step) * 10) / 10
+    const z = zoom < 0.16 ? zoom * (step < 0 ? 0.65 : 1.55) : Math.round((zoom + step) * 10) / 10
     camera.draw({ ...camera.view.current, zoom: clamp(z, 0.0001, 6) })
   }
   return (
@@ -361,7 +362,23 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
           <Settings size={22} />
         </button>
       </header>
-      <main className={'texture ' + b.wall}>
+      <main
+        className={'texture ' + (b.background ? 'custom-wall ' + b.backgroundMode : b.wall)}
+        style={
+          b.background
+            ? {
+                backgroundImage:
+                  'linear-gradient(rgb(0 0 0 / ' +
+                  b.shade +
+                  '%),rgb(0 0 0 / ' +
+                  b.shade +
+                  '%)),url("' +
+                  data.images[b.background] +
+                  '")',
+              }
+            : undefined
+        }
+      >
         <div className={'viewport tool-' + tool} data-free={free} ref={viewport} {...camera.events}>
           <div className="world" ref={world}>
             {b.posters.map((p, i) => (
@@ -527,6 +544,7 @@ function Desk({ saved, data, change, undo, redo }: DeskProps) {
           b={b}
           edit={edit}
           data={data}
+          change={change}
           replace={(v) => {
             reset()
             change(v)

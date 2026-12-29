@@ -360,3 +360,63 @@ test('автопрокрутка у края и жест двумя пальца
   await expect(p.locator('.back:not([inert])')).toHaveCount(0)
   await p.close()
 })
+test('свои фоны, зеркало, перенос и совместимость со старой копией', async ({ page: p }, info) => {
+  await button(p, 'Настройки').click()
+  await p.getByLabel('Загрузить свой фон').setInputFiles('src/walls/cork.webp')
+  await expect(p.locator('main.custom-wall.cover')).toHaveCount(1)
+  await button(p, 'Повторять').click()
+  await p.getByLabel('Затемнение').fill('40')
+  await expect(p.locator('main.custom-wall.tile')).toHaveCount(1)
+  await p.screenshot({ path: info.outputPath('custom.png') })
+  await button(p, 'Данные').click()
+  const download = p.waitForEvent('download')
+  await button(p, 'Экспорт всего в .json').click()
+  const file = await (await download).path()
+  const json = JSON.parse(await readFile(file, 'utf8'))
+  const b = json.boards[0]
+  expect(json.images[b.background]).toMatch(/^data:image\/webp/)
+  await button(p, 'Закрыть').click()
+  await p.locator('.board-name').click()
+  await button(p, 'Создать зеркало').click()
+  await button(p, 'Настройки').click()
+  await p.getByTitle('Удалить свой фон').click()
+  await button(p, 'Закрыть').click()
+  await button(p, '1').click()
+  await expect(p.locator('main.custom-wall.tile')).toHaveCount(1)
+  await expect(p.locator('.app')).toHaveAttribute('data-saved', 'true')
+  await p.reload()
+  await expect(p.locator('main.custom-wall.tile')).toHaveCount(1)
+  await button(p, 'Настройки').click()
+  await button(p, 'Данные').click()
+  delete json.images[b.background]
+  for (const k of ['background', 'backgrounds', 'backgroundMode', 'shade', 'sag']) delete b[k]
+  await p
+    .locator('input[accept*="json"]')
+    .setInputFiles({
+      name: 'old.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(json)),
+    })
+  await button(p, 'Восстановить').click()
+  await expect(p.locator('main.loft')).toHaveCount(1)
+  await expect(p.locator('.wire .hit')).toHaveAttribute('d', / Q /)
+  await button(p, 'Настройки').click()
+  await button(p, 'Данные').click()
+  await p.locator('input[accept*="json"]').setInputFiles(file)
+  await button(p, 'Восстановить').click()
+  await expect(p.locator('main.custom-wall.tile')).toHaveCount(1)
+})
+test('фактуры и перемещение стены', async ({ page: p }, info) => {
+  await button(p, 'Настройки').click()
+  await p.waitForTimeout(300)
+  await p.screenshot({ path: info.outputPath('settings.png') })
+  for (const k of ['brick', 'retro', 'cork', 'loft']) {
+    await p.locator('.sample .' + k).click()
+    await button(p, 'Закрыть').click()
+    await p.mouse.move(800, 490)
+    await p.mouse.wheel(370, 420)
+    await p.waitForTimeout(250)
+    await p.screenshot({ path: info.outputPath(k + '.png') })
+    await button(p, 'Настройки').click()
+  }
+})
