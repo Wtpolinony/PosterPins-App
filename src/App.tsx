@@ -42,6 +42,14 @@ import './styles.css'
 
 function App() {
   const [data, setData] = useState<Library>()
+  // Тема применяется и к панелям, которые через портал вынесены за пределы доски.
+  useLayoutEffect(() => {
+    const theme = data?.theme ?? 'dark'
+    document.documentElement.dataset.theme = theme
+    document
+      .querySelector('meta[name=theme-color]')
+      ?.setAttribute('content', theme === 'light' ? '#fcfbf8' : '#181819')
+  }, [data?.theme])
   const [error, setError] = useState('')
   const [stored, markStored] = useState<Library>()
   const [retry, setRetry] = useState(0)

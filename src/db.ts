@@ -85,6 +85,7 @@ const board = z.object({
 })
 const schema = z.object({
   version: z.literal(1),
+  theme: z.enum(['dark', 'light']).default('dark'),
   active: key,
   boards: z.array(board).min(1),
   wishlist: z.array(poster),
@@ -207,6 +208,7 @@ export function demo(compact: boolean): Library {
   ]
   return {
     version: 1,
+    theme: 'dark',
     boards: [b],
     active: b.id,
     images: covers,

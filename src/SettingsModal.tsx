@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { Check, Download, Upload, ImagePlus, Trash2 } from 'lucide-react'
+import { Sun, Moon, Check, Download, Upload, ImagePlus, Trash2 } from 'lucide-react'
 import { isTauri } from '@tauri-apps/api/core'
 import { Capacitor } from '@capacitor/core'
 import { Confirm, Modal } from './BoardSwitcher'
@@ -158,6 +158,25 @@ export function SettingsModal({
       </div>
       {tab === 0 && (
         <div className="space-y-4">
+          <div className="theme-choice">
+            <h3>Тема приложения</h3>
+            <div className="tabs" role="group" aria-label="Тема приложения">
+              <button
+                aria-pressed={data.theme === 'light'}
+                onClick={() => change({ ...data, theme: 'light' })}
+              >
+                <Sun size={16} />
+                Светлая
+              </button>
+              <button
+                aria-pressed={data.theme === 'dark'}
+                onClick={() => change({ ...data, theme: 'dark' })}
+              >
+                <Moon size={16} />
+                Тёмная
+              </button>
+            </div>
+          </div>
           <h3 className="wrap-anywhere">Фон · {b.name}</h3>
           <div className="grid grid-cols-2 gap-3">
             {keys(walls).map((w) => (
